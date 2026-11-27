@@ -16,6 +16,7 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/container/small_vector.hpp>
 #include <shared/utility/FormatPacket.h>
+#define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 #include <algorithm>
 #include <array>

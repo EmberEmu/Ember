@@ -21,10 +21,11 @@ using namespace std::chrono_literals;
 #endif
 
 #ifdef _WIN32
-    #include <Windows.h>
+#define WIN32_LEAN_AND_MEAN
+#include <Windows.h>
 #elif defined __linux__ || defined __unix__ || defined TARGET_OS_MAC
-	#include <sys/resource.h>
-	#include <iostream>
+#include <sys/resource.h>
+#include <iostream>
 #endif
 
 // signal stuff

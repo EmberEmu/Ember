@@ -11,8 +11,9 @@
 #include <gsl/narrow>
 
 #ifdef _WIN32
-	#include <Windows.h>
-	#pragma comment(lib, "Winmm.lib")
+#define WIN32_LEAN_AND_MEAN
+#include <Windows.h>
+#pragma comment(lib, "Winmm.lib")
 #endif
 
 namespace ember::utility {
