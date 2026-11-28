@@ -136,4 +136,9 @@ target_include_directories(${LIBRARY_NAME} PUBLIC
 )
 
 target_link_libraries(${LIBRARY_NAME} PRIVATE Boost::locale PUBLIC asio_impl xxhash banner logger commands conpool Boost::program_options Boost::container ${BOTAN_TARGET} ${PCRE_LIBRARY})
+
+if(WIN32)
+    target_link_libraries(${LIBRARY_NAME} PRIVATE winmm) # used for Timing.cpp
+endif()
+
 set_target_properties(${LIBRARY_NAME} PROPERTIES FOLDER "Common Libraries")
