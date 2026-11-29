@@ -94,7 +94,6 @@ class CommandSink final : public log::CommandSink {
 	void do_batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records);
 
 	void autocomplete();
-	bool invoke_handler(std::string_view command);
 
 public:
 	explicit CommandSink(CommandSinkOptions options);

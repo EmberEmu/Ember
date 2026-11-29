@@ -87,7 +87,6 @@ class CommandSink final : public log::CommandSink {
 	void write_buffer(std::span<const char> buffer, bool redraw = true);
 	void do_batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records);
 	void autocomplete();
-	bool invoke_handler(const std::string_view command);
 
 public:
 	explicit CommandSink(CommandSinkOptions options);

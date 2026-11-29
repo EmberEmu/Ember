@@ -17,6 +17,7 @@
 #include <boost/container/small_vector.hpp>
 #include <shared/utility/FormatPacket.h>
 #define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
 #include <Windows.h>
 #include <algorithm>
 #include <array>
@@ -280,7 +281,7 @@ void CommandSink::redraw_prompt(bool update_cursor) {
 
 	// process command
 	const auto suggested = suggestion_substring();
-	const auto clamp = min(width - opts_.prompt.size() - 1, command_.size());
+	const auto clamp = std::min(width - opts_.prompt.size() - 1, command_.size());
 	const auto user_input = std::format("{}{}", command_, suggested);
     const std::string full_input = std::format("{}{}", opts_.prompt, user_input);
 
@@ -346,7 +347,7 @@ void CommandSink::dispatch_command() {
 		return;
 	}
 
-	if(!invoke_handler(command_)) {
+	if(!invoke(command_)) {
 		std::string_view msg = "Unable to execute command, no command handler has been registered";
 
 		if(opts_.colours) {
@@ -560,9 +561,12 @@ void CommandSink::print_command_table(std::span<const commands::Suggestions::Rec
 	CONSOLE_SCREEN_BUFFER_INFO info{};
 	GetConsoleScreenBufferInfo(handle, &info);
 
-	const int columns = max(min(info.dwSize.X, max_cols_) - table_padding, table_min_cols - table_padding);
-	const int table_name_cols = max(columns / 3, table_name_min_cols);
-	const int table_desc_cols = max(columns - table_name_cols, table_desc_min_cols);
+	const auto columns = std::max(std::min(
+		static_cast<unsigned int>(info.dwSize.X), max_cols_
+	) - table_padding, table_min_cols - table_padding);
+
+	const auto table_name_cols = std::max(columns / 3, table_name_min_cols);
+	const auto table_desc_cols = std::max(columns - table_name_cols, table_desc_min_cols);
 
 	bprinter::TablePrinter printer(&stream);
 	printer.AddColumn("Command", table_name_cols);
@@ -753,7 +757,7 @@ void CommandSink::register_completion_hint(CompletionHintHandler handler) {
 	suggestion_ = std::move(handler);
 }
 
-bool CommandSink::invoke_handler(const std::string_view command) {
+bool CommandSink::invoke(const std::string_view command) {
 	std::lock_guard lock(handler_lock_);
 
 	if(handler_) {
@@ -762,10 +766,6 @@ bool CommandSink::invoke_handler(const std::string_view command) {
 	}
 	
 	return false;
-}
-
-bool CommandSink::invoke(const std::string_view command) {
-	return invoke_handler(command);
 }
 
 } // win32, log, ember

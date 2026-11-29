@@ -384,7 +384,7 @@ void CommandSink::dispatch_command() {
 		return;
 	}
 
-	if(!invoke_handler(command_)) {
+	if(!invoke(command_)) {
 		constexpr std::string_view message =
 			"Unable to execute command, no command handler has been registered\n";
 
@@ -690,7 +690,7 @@ void CommandSink::register_completion_hint(CompletionHintHandler handler) {
 	suggestion_ = std::move(handler);
 }
 
-bool CommandSink::invoke_handler(const std::string_view command) {
+bool CommandSink::invoke(const std::string_view command) {
 	std::lock_guard lock(handler_lock_);
 
 	if(handler_) {
@@ -699,10 +699,6 @@ bool CommandSink::invoke_handler(const std::string_view command) {
 	}
 
 	return false;
-}
-
-bool CommandSink::invoke(const std::string_view command) {
-	return invoke_handler(command);
 }
 
 void CommandSink::set_theme(Theme theme) {
