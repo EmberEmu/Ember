@@ -57,7 +57,8 @@ bool LoginSession::handle_packet(BufferType& buffer) {
 
 	if(packet) {
 		LOG_TRACE(logger_, "{} -> {}", remote_address(), grunt::to_string(packet->opcode));
-		return handler_.update_state(*packet);
+		auto result = handler_.update_state(*packet);
+		return result == LoginHandler::Result::success;
 	}
 
 	return true;
@@ -82,8 +83,8 @@ void LoginSession::execute(std::unique_ptr<Action> action) {
 void LoginSession::completion(Action& action) try {
 	LOG_TRACE(logger_, log_func);
 
-	if(!handler_.update_state(action)) {
-		close_session(); // todo change
+	if(handler_.update_state(action) != LoginHandler::Result::success) {
+		close_session();
 	}
 } catch(const std::exception& e) {
 	LOG_DEBUG(logger_, e.what());

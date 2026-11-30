@@ -31,11 +31,11 @@
 
 namespace ember {
 
-bool LoginHandler::update_state(const grunt::Packet& packet) try {
+auto LoginHandler::update_state(const grunt::Packet& packet) -> Result try {
 	LOG_TRACE(logger_, log_func);
 
 	const LoginState prev_state = state_;
-	update_state(LoginState::closed);
+	update_state(LoginState::wait);
 
 	switch(prev_state) {
 		case LoginState::challenge:
@@ -59,29 +59,32 @@ bool LoginHandler::update_state(const grunt::Packet& packet) try {
 		case LoginState::patch_initiate:
 			handle_transfer_ack(packet, false);
 			break;
-			[[fallthrough]];
 		case LoginState::survey_transfer:
+			[[fallthrough]];
 		case LoginState::patch_transfer:
 			handle_transfer_abort();
 			break;
 		case LoginState::survey_result:
 			handle_survey_result(packet);
 			break;
+		case LoginState::wait:
+			[[fallthrough]];
 		case LoginState::closed:
-			return false;
+			return Result::error;
 		default:
 			LOG_DEBUG(logger_, "Received packet out of sync");
-			return false;
+			return Result::error;
 	}
 
-	return state_ != LoginState::closed;
+	return state_ != LoginState::closed?
+		Result::success : Result::error;
 } catch(const std::exception& e) {
 	LOG_DEBUG(logger_, e.what());
 	update_state(LoginState::closed);
-	return false;
+	return Result::error;
 }
 
-bool LoginHandler::update_state(const Action& action) try {
+auto LoginHandler::update_state(const Action& action) -> Result try {
 	LOG_TRACE(logger_, log_func);
 
 	const LoginState prev_state = state_;
@@ -107,17 +110,17 @@ bool LoginHandler::update_state(const Action& action) try {
 			on_character_data(action.as<FetchCharacterCounts>());
 			break;
 		case LoginState::closed:
-			return false;
+			return Result::error;
 		default:
 			LOG_WARN(logger_, "Received action out of sync");
-			return false;
+			return Result::error;
 	}
 
-	return true;
+	return Result::success;
 } catch(const std::exception& e) {
 	LOG_DEBUG(logger_, e.what());
 	update_state(LoginState::closed);
-	return false;
+	return Result::error;
 }
 
 void LoginHandler::handle_login_challenge(const grunt::Packet& packet) {
@@ -786,7 +789,7 @@ void LoginHandler::on_chunk_complete() {
 				update_state(LoginState::survey_result);
 				break;
 			case LoginState::patch_transfer:
-				update_state(LoginState::closed);
+				update_state(LoginState::wait);
 				break;
 			default:
 				break;

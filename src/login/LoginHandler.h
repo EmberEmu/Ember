@@ -48,6 +48,11 @@ public:
 		bool verified_email;
 	};
 
+	enum class Result {
+		success,
+		error
+	};
+
 private:
 	using CharacterCount = std::unordered_map<std::uint32_t, std::uint32_t>;
 
@@ -130,8 +135,8 @@ public:
 	std::function<void(const grunt::Packet&)> send;
 	std::function<void(const grunt::Packet&, std::function<void()>)> send_notify;
 
-	bool update_state(const Action& action);
-	bool update_state(const grunt::Packet& packet);
+	Result update_state(const Action& action);
+	Result update_state(const grunt::Packet& packet);
 	void on_chunk_complete();
 
 	LoginHandler(const dal::UserDAO& users, const AccountClient& acct_svc, const Patcher& patcher,
