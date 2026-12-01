@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016 - 2024 Ember
+ * Copyright (c) 2016 - 2026 Ember
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -18,12 +18,12 @@
 
 namespace ember {
 
-struct Edge {
-	std::uint16_t build_to;
-	std::uint64_t filesize;
-};
-
 class PatchGraph final {
+	struct Edge {
+		std::uint16_t build_to;
+		std::uint64_t filesize;
+	};
+
 	std::unordered_map<std::uint16_t, std::vector<Edge>> adjacency_;
 
 	void build_graph(std::span<const PatchMeta> patches);
