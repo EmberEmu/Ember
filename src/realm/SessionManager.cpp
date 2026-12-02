@@ -49,7 +49,6 @@ std::size_t SessionManager::bulk_insert(std::span<DeferredClient> clients) {
 		}
 	}
 
-	peak_count_ = std::max(sessions_.size(), peak_count_);
 	return count;
 }
 
@@ -73,8 +72,13 @@ void SessionManager::process_queue() {
 	}
 
 	if(count) {
+		update_peak();
 		LOG_TRACE(logger_, "Inserted {} queued session{}", count, count > 1? "s" : "");
 	}
+}
+
+void SessionManager::update_peak() {
+	peak_count_ = std::max(sessions_.size(), peak_count_);
 }
 
 void SessionManager::enqueue(DeferredClient client) {

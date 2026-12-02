@@ -54,6 +54,7 @@ private:
 	std::size_t bulk_insert(std::span<DeferredClient> clients);
 	SessionID reserve_slot_id();
 	void release_slot_id(SessionID id);
+	void update_peak();
 
 public:
 	using locked_iterator = SessionIterator<SessionsMap::iterator>;
