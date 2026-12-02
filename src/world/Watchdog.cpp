@@ -69,7 +69,7 @@ bool Watchdog::check_timeout() {
 
 void Watchdog::terminate() const {
 	SLOG_FATAL(logger_, "Watchdog triggered after {}, terminating...",
-	               std::chrono::duration_cast<std::chrono::seconds>(delta_));
+		std::chrono::duration_cast<std::chrono::seconds>(delta_));
 	std::abort();
 }
 
