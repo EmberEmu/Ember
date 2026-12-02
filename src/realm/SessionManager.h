@@ -33,7 +33,7 @@ public:
 
 private:
 	constexpr static auto session_id_wrap  = 32'768;
-	constexpr static auto max_bulk_dequeue = 1024;
+	constexpr static auto max_bulk_dequeue = 512;
 
 	using SessionsMap = boost::unordered_flat_map<SessionID, DeferredClient>;
 
