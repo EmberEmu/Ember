@@ -47,7 +47,7 @@ inline Theme builtin_theme(std::string_view name) {
 	throw std::runtime_error("unknown theme requested");
 }
 
-constexpr const std::span<const ThemeView> builtin_themes() {
+constexpr std::span<const ThemeView> builtin_themes() {
 	return builtins;
 }
 
