@@ -25,6 +25,8 @@
 
 namespace ember::log::posix {
 
+namespace {
+
 inline constexpr std::array builtins {
 	themes::Legacy,
 	themes::Aurora,
@@ -37,8 +39,6 @@ inline constexpr std::array builtins {
 	themes::Frost
 };
 
-namespace {
-
 constexpr inline const ThemeView* locate_builtin(std::string_view name) {
 	for(const auto& theme : builtins) {
 		if(theme.name == name) {
@@ -50,7 +50,6 @@ constexpr inline const ThemeView* locate_builtin(std::string_view name) {
 }
 
 } // unnamed
-
 
 inline Theme builtin_theme(std::string_view name) {
 	auto theme_view = locate_builtin(name);
