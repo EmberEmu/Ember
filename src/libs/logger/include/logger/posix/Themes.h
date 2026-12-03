@@ -37,14 +37,29 @@ inline constexpr std::array builtins {
 	themes::Frost
 };
 
-inline Theme builtin_theme(std::string_view name) {
+namespace {
+
+constexpr inline const ThemeView* locate_builtin(std::string_view name) {
 	for(const auto& theme : builtins) {
 		if(theme.name == name) {
-			return Theme(theme);
+			return &theme;
 		}
 	}
 
-	throw std::runtime_error("unknown theme requested");
+	return nullptr;
+}
+
+} // unnamed
+
+
+inline Theme builtin_theme(std::string_view name) {
+	auto theme_view = locate_builtin(name);
+	
+	if(!theme_view) {
+		throw std::runtime_error("unknown theme requested");
+	}
+
+	return Theme(*theme_view);
 }
 
 constexpr std::span<const ThemeView> builtin_themes() {
@@ -52,13 +67,7 @@ constexpr std::span<const ThemeView> builtin_themes() {
 }
 
 inline bool has_builtin_theme(std::string_view name) {
-	for(const auto& theme : builtins) {
-		if(theme.name == name) {
-			return true;
-		}
-	}
-
-	return false;
+	return !!locate_builtin(name);
 }
 
 } // posix, log, ember
