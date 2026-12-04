@@ -8,11 +8,8 @@
 
 #include <logger/Exception.h>
 #include <logger/Utility.h>
-#include <logger/detail/StreamBuffer.h>
 #include <logger/posix/CommandSink.h>
 #include <logger/detail/PlatformColour.h>
-#include <shared/utility/Truncate.h>
-#include <bprinter/table_printer.h>
 #include <boost/algorithm/string/trim.hpp>
 #include <boost/container/small_vector.hpp>
 #include <array>
@@ -274,11 +271,6 @@ std::size_t CommandSink::generate_timestamp(std::span<char> buffer) {
 
 	buffer[size] = ' '; // add a trailing space
 	return size + 1;    // we don't need the null terminator
-}
-
-
-void CommandSink::set_max_table_cols(unsigned int cols) {
-	max_cols_ = std::max(cols, table_min_cols);
 }
 
 void CommandSink::clear_line() {
@@ -587,30 +579,8 @@ void CommandSink::autocomplete() {
 
 void CommandSink::print_command_table(std::span<const commands::Suggestions::Record> matches) {
 	boost::container::small_vector<char, max_buf_size> buffer;
-	detail::StreamBuffer stream_buffer(buffer);
-	std::ostream stream(&stream_buffer);
-
 	const auto [_, cols] = terminal_.get_size();
-
-	const auto columns = std::max(
-		std::min(cols, max_cols_) - table_padding, table_min_cols - table_padding
-	);
-
-	const auto name_cols = std::max(columns / 3, table_name_min_cols);
-	const auto desc_cols = std::max(columns - name_cols, table_desc_min_cols);
-
-	bprinter::TablePrinter printer(&stream);
-
-	printer.AddColumn("Command", name_cols);
-	printer.AddColumn("Description", desc_cols);
-	printer.PrintHeader();
-
-	for(const auto& match : matches) {
-		utility::write_pretty_truncate(printer, match.name, name_cols);
-		utility::write_pretty_truncate(printer, match.desc, desc_cols);
-	}
-
-	printer.PrintFooter();
+	this->generate_command_table(matches, buffer, cols);
 	write_buffer(buffer, false);
 }
 

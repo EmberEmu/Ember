@@ -19,8 +19,20 @@ namespace ember::log {
 
 class CommandSink : public Sink {
 	static constexpr std::string_view sink_type { "CommandSink" };
+	static constexpr auto table_name_min_cols = 20u;
+	static constexpr auto table_desc_min_cols = 10u;
+	static constexpr auto table_min_cols = 35u;
+	static constexpr auto table_max_cols = 100u;
+	static constexpr auto table_padding = 3u;
+
 	static inline std::atomic_bool initialised { false };
 	bool atomic_owner { false };
+
+protected:
+	template<typename Buffer> 
+	static void generate_command_table(std::span<const commands::Suggestions::Record> matches,
+	                                   Buffer& buffer,
+	                                   unsigned int cols);
 
 public:
 	using CommandHandler = std::function<void(const std::string_view)>;
@@ -45,3 +57,5 @@ public:
 };
 
 } // log, ember
+
+#include <logger/CommandSink.inl>

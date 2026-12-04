@@ -40,15 +40,10 @@ class CommandSink final : public log::CommandSink {
 	};
 
 	static constexpr auto sv_reserve = 256u;
-	static constexpr auto max_buf_size = 4096u;
 	static constexpr auto reserve_buf_size = 512u;
-	static constexpr auto table_name_min_cols = 20u;
-	static constexpr auto table_desc_min_cols = 10u;
-	static constexpr auto table_min_cols = 35u;
-	static constexpr auto table_max_cols = 100u;
-	static constexpr auto table_padding = 3u;
 	static constexpr auto timestamp_buf_size = 64u;
 	static constexpr auto max_command_length = 256u;
+	static constexpr auto max_buf_size = 4096u;
 
 	CommandSinkOptions opts_;
 
@@ -65,7 +60,6 @@ class CommandSink final : public log::CommandSink {
 	TerminalControl terminal_;
 	bool log_line_used_ = false;
 	std::string prefix_pad_;
-	unsigned int max_cols_ = table_max_cols;
 	std::size_t cursor_pos_ = 0;
 
 	detail::CommandHistory cmd_history_;
@@ -115,7 +109,6 @@ public:
 	void register_completion_hint(CompletionHintHandler handler) override;
 
 	void clear_console() override;
-	void set_max_table_cols(unsigned int cols);
 	bool invoke(std::string_view command) override;
 
 	bool unique() override { return true; }
