@@ -21,9 +21,9 @@ namespace ember::log {
 using namespace detail;
 
 template<typename Buffer>
-static void CommandSink::generate_command_table(std::span<const commands::Suggestions::Record> matches,
-                                                Buffer& buffer,
-                                                unsigned int cols) {
+ void CommandSink::generate_command_table(std::span<const commands::Suggestions::Record> matches,
+                                          Buffer& buffer,
+                                          unsigned int cols) {
 	StreamBuffer stream_buffer(buffer);
 	std::ostream stream(&stream_buffer);
 
