@@ -580,7 +580,7 @@ void CommandSink::autocomplete() {
 void CommandSink::print_command_table(std::span<const commands::Suggestions::Record> matches) {
 	boost::container::small_vector<char, max_buf_size> buffer;
 	const auto [_, cols] = terminal_.get_size();
-	this->generate_command_table(matches, buffer, cols);
+	generate_command_table(matches, buffer, cols);
 	write_buffer(buffer, false);
 }
 
