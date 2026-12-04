@@ -43,6 +43,7 @@ add_library(${LIBRARY_NAME} STATIC
     include/logger/Utility.h
     include/logger/ConsoleSink.h
     include/logger/CommandSink.h
+    include/logger/CommandSink.inl
     include/logger/win32/CommandSink.h
     include/logger/posix/CommandSink.h
     include/logger/posix/TerminalControl.h

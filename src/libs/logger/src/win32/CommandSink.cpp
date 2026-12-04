@@ -9,15 +9,13 @@
 #include <logger/win32/CommandSink.h>
 #include <logger/Exception.h>
 #include <logger/Utility.h>
-#include <logger/detail/StreamBuffer.h>
-#include <shared/utility/Truncate.h>
-#include <bprinter/table_printer.h>
-#include <gsl/narrow>
-#include <boost/algorithm/string.hpp>
-#include <boost/container/small_vector.hpp>
 #include <shared/utility/FormatPacket.h>
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
+#include <boost/algorithm/string.hpp>
+#include <boost/container/small_vector.hpp>
+#include <bprinter/table_printer.h>
+#include <gsl/narrow>
 #include <Windows.h>
 #include <algorithm>
 #include <array>
@@ -38,8 +36,7 @@ static constexpr auto text_grey = FOREGROUND_INTENSITY;
 CommandSink::CommandSink(CommandSinkOptions options)
 	: log::CommandSink(std::string(sink_name), options.severity, options.filter)
 	, opts_(std::move(options))
-	, prefix_pad_(generate_prefix_padding(opts_.prefix_width))
-	, max_cols_(table_max_cols) {
+	, prefix_pad_(generate_prefix_padding(opts_.prefix_width)) {
 	semaphore_ = CreateSemaphore(NULL, 0, 1, NULL);
 
 	if(!semaphore_) {
@@ -216,14 +213,6 @@ void CommandSink::write(Severity severity, Filter type, std::string_view prefix,
 
 	if(out_buf_.capacity() > max_buf_size) [[unlikely]] {
 		out_buf_.shrink_to_fit();
-	}
-}
-
-void CommandSink::set_max_table_cols(const unsigned int cols) {
-	if(cols < table_min_cols) {
-		max_cols_ = table_min_cols;
-	} else {
-		max_cols_ = cols;
 	}
 }
 
@@ -554,32 +543,10 @@ void CommandSink::autocomplete() {
 
 void CommandSink::print_command_table(std::span<const commands::Suggestions::Record> matches) {
 	boost::container::small_vector<char, max_buf_size> buffer;
-	StreamBuffer stream_buffer(buffer);
-	std::ostream stream(&stream_buffer);
-
 	auto handle = GetStdHandle(STD_OUTPUT_HANDLE);
 	CONSOLE_SCREEN_BUFFER_INFO info{};
 	GetConsoleScreenBufferInfo(handle, &info);
-
-	const auto columns = std::max(std::min(
-		static_cast<unsigned int>(info.dwSize.X), max_cols_
-	) - table_padding, table_min_cols - table_padding);
-
-	const auto table_name_cols = std::max(columns / 3, table_name_min_cols);
-	const auto table_desc_cols = std::max(columns - table_name_cols, table_desc_min_cols);
-
-	bprinter::TablePrinter printer(&stream);
-	printer.AddColumn("Command", table_name_cols);
-	printer.AddColumn("Description", table_desc_cols);
-	printer.PrintHeader();
-
-	for(const auto& match : matches) {
-		utility::write_pretty_truncate(printer, match.name, table_name_cols);
-		utility::write_pretty_truncate(printer, match.desc, table_desc_cols);
-
-	}
-
-	printer.PrintFooter();
+	generate_command_table(matches, buffer, info.dwSize.X);
 	write_buffer(buffer, true);
 }
 
