@@ -8,13 +8,22 @@
 
 #pragma once
 
+#include <shared/utility/StringHash.h>
 #include <array>
 #include <fstream>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <cstddef>
+
+#ifdef EMBER_DEBUG_ALLOCATOR_TRACKING
+#define ALLOC_TRACK(tag, type, ...) \
+ember::allocators::tracking::record(tag, type __VA_OPT__(,) __VA_ARGS__);
+#else
+#define ALLOC_TRACK(tag, type, ...)
+#endif
 
 enum Metric {
 	mem_rep_create,
@@ -31,19 +40,25 @@ enum Metric {
 
 namespace ember::allocators::tracking {
 
-class Tracking {
+class Tracking final {
 public:
 	using Metrics = std::array<std::size_t, _metric_max>;
-	using MetricsMap = std::unordered_map<std::string, Metrics>;
+	using MetricsMap = std::unordered_map<std::string, Metrics, StringHash, std::equal_to<>>;
 
 private:
 	MetricsMap metrics;
-	std::mutex lock;
+	mutable std::mutex lock;
 
 	Tracking() = default;
 
 	Metrics& get_tag_metrics(std::string_view tag) {
-		return metrics[std::string(tag)];
+		// todo when supported, __cpp_lib_associative_heterogeneous_insertion
+		if(auto it = metrics.find(tag); it != metrics.end()) {
+			return it->second;
+		}
+
+		auto [it, _] = metrics.try_emplace(std::string(tag), Metrics());
+		return it->second;
 	}
 
 public:
@@ -63,12 +78,14 @@ public:
 		metrics[type] += value;
 	}
 
-	void generate_report(const std::string& file) const {
+	bool generate_report(const std::string& file) const {
 		std::ofstream stream(file);
 
 		if(!stream) {
-			return;
+			return false;
 		}
+
+		std::lock_guard guard(lock);
 
 		for(auto& [k, v] : metrics) {
 			stream << "===================================\n";
@@ -83,10 +100,8 @@ public:
 			stream << "system_allocations: "   << v[mem_rep_system_alloc]   << '\n';
 			stream << "system_deallocations: " << v[mem_rep_system_dealloc] << "\n\n";
 		}
-	}
 
-	~Tracking() {
-		generate_report("report.txt");
+		return stream.good();
 	}
 };
 
@@ -102,4 +117,4 @@ inline Tracking::MetricsMap metrics() {
 	return Tracking::get_instance().get_metrics();
 }
 
-}; // allocators, tracking, ember
+}; // tracking, allocators, ember
