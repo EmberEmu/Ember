@@ -15,11 +15,10 @@ add_library(${LIBRARY_NAME} STATIC
     include/allocators/BlockAllocator.h
     include/allocators/HugePageAllocator.h
     include/allocators/Tracking.h
-    include/allocators/AllocTrack.h
     include/allocators/Exception.h
     src/HugePageAllocator.cpp
 )
 
 target_include_directories(${LIBRARY_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(${LIBRARY_NAME} INTERFACE shared)
+target_link_libraries(${LIBRARY_NAME} PUBLIC shared)
 set_target_properties(${LIBRARY_NAME} PROPERTIES FOLDER "Common Libraries")
