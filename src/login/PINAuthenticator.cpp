@@ -103,15 +103,15 @@ void PINAuthenticator::pin_to_ascii() {
 	});
 }
 
-auto PINAuthenticator::calculate_hash(const SaltBytes& server_salt,
-                                      const SaltBytes& client_salt,
-                                      const std::uint32_t pin) -> HashBytes {
+auto PINAuthenticator::calculate_hash(const std::span<const std::uint8_t, salt_length> server_salt,
+                                      const std::span<const std::uint8_t, salt_length> client_salt,
+                                      const std::uint32_t pin) -> std::array<std::uint8_t, hash_sizes::sha160> {
 	pin_to_bytes(pin); // convert to byte array
 	remap_pin();       // calculate the expected input sequence
 	pin_to_ascii();
 
 	// x = H(client_salt | H(server_salt | ascii(pin_bytes)))
-	HashBytes hash;
+	std::array<std::uint8_t, hash_sizes::sha160> hash;
 	BOTAN_REUSE auto hasher = Botan::HashFunction::create_or_throw("SHA-1");
 	BOOST_ASSERT_MSG(hasher->output_length() == hash.size(), "Bad hash size");
 	hasher->update(server_salt);
@@ -124,9 +124,9 @@ auto PINAuthenticator::calculate_hash(const SaltBytes& server_salt,
 	return hash;
 }
 
-bool PINAuthenticator::validate_pin(const SaltBytes& server_salt,
-                                    const SaltBytes& client_salt,
-                                    std::span<const std::uint8_t> client_hash,
+bool PINAuthenticator::validate_pin(const std::span<const std::uint8_t, salt_length> server_salt,
+									const std::span<const std::uint8_t, salt_length> client_salt,
+									const std::span<const std::uint8_t> client_hash,
                                     const std::uint32_t pin) {
 	const auto& hash = calculate_hash(server_salt, client_salt, pin);
 	return std::ranges::equal(hash, client_hash);
@@ -150,8 +150,8 @@ std::uint32_t PINAuthenticator::generate_seed() {
 /* 
  * Returns a completely random 16-byte salt used during hashing
  */
-auto PINAuthenticator::generate_salt() -> SaltBytes {
-	SaltBytes server_salt;
+auto PINAuthenticator::generate_salt() -> std::array<std::uint8_t, salt_length> {
+	std::array<std::uint8_t, salt_length> server_salt;
 	std::ranges::generate(server_salt, generate_seed);
 	return server_salt;
 }
@@ -182,7 +182,7 @@ std::uint32_t PINAuthenticator::PreparedAuthenticator::generate_totp_pin(int int
 	const auto now = std::chrono::time_point_cast<std::chrono::seconds>(time).time_since_epoch().count();
 	const auto step = static_cast<std::uint64_t>(now / 30) + interval;
 
-	HashBytes hmac_result;
+	std::array<std::uint8_t, hash_sizes::sha160> hmac_result;
 	hmac->update_be(step);
 	hmac->final(hmac_result);
 

@@ -27,9 +27,6 @@ public:
 	static constexpr auto grid_size      = 10u;
 	static constexpr auto key_length     = 10u;
 	static constexpr auto salt_length    = 16u;
-	
-	using SaltBytes = std::array<std::uint8_t, salt_length>;
-	using HashBytes = std::array<std::uint8_t, hash_sizes::sha160>;
 
 private:
 	std::array<std::uint8_t, grid_size> remapped_grid;
@@ -54,18 +51,18 @@ public:
 
 	explicit PINAuthenticator(std::uint32_t seed);
 
-	HashBytes calculate_hash(const SaltBytes& server_salt,
-	                         const SaltBytes& client_salt,
-	                         std::uint32_t pin);
+	std::array<std::uint8_t, hash_sizes::sha160> calculate_hash(std::span<const std::uint8_t, salt_length> server_salt,
+							                                    std::span<const std::uint8_t, salt_length> client_salt,
+	                                                            std::uint32_t pin);
 
-	bool validate_pin(const SaltBytes& server_salt,
-	                  const SaltBytes& client_salt,
+	bool validate_pin(std::span<const std::uint8_t, salt_length> server_salt,
+					  std::span<const std::uint8_t, salt_length> client_salt,
 	                  std::span<const std::uint8_t> hash,
 	                  std::uint32_t pin);
 
 	static PreparedAuthenticator prepare(std::string_view secret, const utility::ClockBase& clock = utility::Clock());
 
-	static SaltBytes generate_salt();
+	static std::array<std::uint8_t, salt_length> generate_salt();
 	static std::uint32_t generate_seed();
 	static std::uint32_t generate_totp_pin(std::string_view secret,
 	                                       int interval,

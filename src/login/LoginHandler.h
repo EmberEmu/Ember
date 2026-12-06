@@ -78,7 +78,7 @@ private:
 	std::optional<User> user_;
 	Botan::BigInt server_proof_;
 	std::array<std::uint8_t, checksum_salt_len> checksum_salt_;
-	PINAuthenticator::SaltBytes pin_salt_;
+	std::array<std::uint8_t, PINAuthenticator::salt_length> pin_salt_;
 	std::uint32_t pin_grid_seed_;
 	grunt::client::LoginChallenge challenge_;
 	TransferState transfer_state_;
