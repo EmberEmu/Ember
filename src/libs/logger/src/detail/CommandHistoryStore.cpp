@@ -46,7 +46,6 @@ void CommandHistoryStore::restore() {
 	}
 
 	in.close();
-	compact();
 }
 
 bool CommandHistoryStore::open_append() {
