@@ -17,7 +17,8 @@ namespace ember::utility {
  * that use std::chrono clocks but need to be able to set fixed points during tests.
  */
 template<typename ClockType>
-struct ClockBase {
+class ClockBase {
+public:
 	[[nodiscard]] virtual std::chrono::time_point<ClockType> now() const = 0;
 	virtual ~ClockBase() = default;
 };
@@ -26,7 +27,8 @@ using SystemClockBase = ClockBase<std::chrono::system_clock>;
 using SteadyClockBase = ClockBase<std::chrono::steady_clock>;
 
 template<typename ClockType>
-struct Clock final : ClockBase<ClockType> {
+class Clock final : public ClockBase<ClockType> {
+public:
 	[[nodiscard]] std::chrono::time_point<ClockType> now() const override {
 		return ClockType::now();
 	}
