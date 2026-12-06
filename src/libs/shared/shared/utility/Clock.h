@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021 - 2025 Ember
+ * Copyright (c) 2021 - 2026 Ember
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -10,13 +10,12 @@
 
 #include <chrono>
 
-/* 
- * This is intended to be used to allow for easier unit testing of functions
- * that use the system clock but need to be set to fixed points during tests.
- */
-
 namespace ember::utility {
 
+/* 
+ * This is intended to be used to allow for easier unit testing of functions
+ * that use the system clock but need to be able to set fixed points during tests.
+ */
 struct ClockBase {
 	virtual std::chrono::time_point<std::chrono::system_clock> now() const = 0;
 	virtual ~ClockBase() = default;
