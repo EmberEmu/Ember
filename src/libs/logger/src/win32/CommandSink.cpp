@@ -359,7 +359,7 @@ void CommandSink::dispatch_command() {
 		
 		if(res != CommandHistoryStore::Result::success) {
 			const auto msg = std::format(
-				"Internal command sink error: insert failed, code {}", std::to_underlying(res)
+				"Internal command sink error: insert error, code {}", std::to_underlying(res)
 			);
 
 			write_buffer(msg, false);

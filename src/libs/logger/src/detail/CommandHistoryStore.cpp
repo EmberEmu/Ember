@@ -116,7 +116,7 @@ bool CommandHistoryStore::save_history() const {
 		out << entry << '\n';
 	}
 
-	out.flush();
+	out.close();
 
 	if(!out) {
 		std::error_code _;
