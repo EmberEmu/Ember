@@ -134,7 +134,7 @@ bool PINAuthenticator::validate_pin(const std::span<const std::uint8_t, salt_len
 
 std::uint32_t PINAuthenticator::generate_totp_pin(const std::string_view secret,
                                                   const int interval,
-                                                  const utility::ClockBase& clock) {
+                                                  const utility::SystemClockBase& clock) {
 	PreparedAuthenticator prepared(secret, clock);
 	return prepared.generate_totp_pin(interval);
 }
@@ -156,11 +156,11 @@ auto PINAuthenticator::generate_salt() -> std::array<std::uint8_t, salt_length> 
 	return server_salt;
 }
 
-auto PINAuthenticator::prepare(std::string_view secret, const utility::ClockBase& clock) -> PreparedAuthenticator {
+auto PINAuthenticator::prepare(std::string_view secret, const utility::SystemClockBase& clock) -> PreparedAuthenticator {
 	return PreparedAuthenticator(secret, clock);
 }
 
-PINAuthenticator::PreparedAuthenticator::PreparedAuthenticator(std::string_view secret, const utility::ClockBase& clock)
+PINAuthenticator::PreparedAuthenticator::PreparedAuthenticator(std::string_view secret, const utility::SystemClockBase& clock)
 	: clock(clock)
 	, hmac(Botan::MessageAuthenticationCode::create_or_throw("HMAC(SHA-1)")) {
 	BOOST_ASSERT_MSG(hmac->output_length() == hash_sizes::sha160, "Bad hash size");

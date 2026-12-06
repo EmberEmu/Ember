@@ -14,17 +14,25 @@ namespace ember::utility {
 
 /* 
  * This is intended to be used to allow for easier unit testing of functions
- * that use the system clock but need to be able to set fixed points during tests.
+ * that use std::chrono clocks but need to be able to set fixed points during tests.
  */
+template<typename ClockType>
 struct ClockBase {
-	virtual std::chrono::time_point<std::chrono::system_clock> now() const = 0;
+	[[nodiscard]] virtual std::chrono::time_point<ClockType> now() const = 0;
 	virtual ~ClockBase() = default;
 };
 
-struct Clock final : ClockBase {
-	std::chrono::time_point<std::chrono::system_clock> now() const override {
-		return std::chrono::system_clock::now();
+using SystemClockBase = ClockBase<std::chrono::system_clock>;
+using SteadyClockBase = ClockBase<std::chrono::steady_clock>;
+
+template<typename ClockType>
+struct Clock final : ClockBase<ClockType> {
+	[[nodiscard]] std::chrono::time_point<ClockType> now() const override {
+		return ClockType::now();
 	}
 };
+
+using SystemClock = Clock<std::chrono::system_clock>;
+using SteadyClock = Clock<std::chrono::steady_clock>;
 
 } // utility, ember

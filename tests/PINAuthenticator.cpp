@@ -18,7 +18,7 @@
 using namespace ember;
 using namespace std::chrono_literals;
 
-struct MockClock final : utility::ClockBase {
+struct MockClock final : utility::SystemClockBase {
 	explicit MockClock(std::chrono::system_clock::time_point timepoint)
 		: timepoint(timepoint) {}
 

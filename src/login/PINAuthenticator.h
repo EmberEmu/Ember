@@ -40,11 +40,11 @@ private:
 
 public:
 	class PreparedAuthenticator {
-		const utility::ClockBase& clock;
+		const utility::SystemClockBase& clock;
 		std::unique_ptr<Botan::MessageAuthenticationCode> hmac;
 
 	public:
-		explicit PreparedAuthenticator(std::string_view secret, const utility::ClockBase& clock);
+		explicit PreparedAuthenticator(std::string_view secret, const utility::SystemClockBase& clock);
 
 		std::uint32_t generate_totp_pin(int interval) const;
 	};
@@ -60,13 +60,14 @@ public:
 	                  std::span<const std::uint8_t> hash,
 	                  std::uint32_t pin);
 
-	static PreparedAuthenticator prepare(std::string_view secret, const utility::ClockBase& clock = utility::Clock());
+	static PreparedAuthenticator prepare(std::string_view secret,
+	                                     const utility::SystemClockBase& clock = utility::SystemClock());
 
 	static std::array<std::uint8_t, salt_length> generate_salt();
 	static std::uint32_t generate_seed();
 	static std::uint32_t generate_totp_pin(std::string_view secret,
 	                                       int interval,
-	                                       const utility::ClockBase& clock = utility::Clock());
+	                                       const utility::SystemClockBase& clock = utility::SystemClock());
 };
 
 } // ember
