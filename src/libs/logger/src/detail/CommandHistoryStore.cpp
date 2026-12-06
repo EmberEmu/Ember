@@ -107,8 +107,8 @@ bool CommandHistoryStore::save_history() const {
 	out.flush();
 
 	if(!out) {
-		std::error_code ignored;
-		std::filesystem::remove(tmp, ignored);
+		std::error_code _;
+		std::filesystem::remove(tmp, _);
 		return false;
 	}
 
