@@ -16,8 +16,9 @@
 #include <shared/utility/CommandHelpers.h>
 #include <shared/utility/polyfill/print>
 #include <boost/program_options.hpp>
-#include <cstdio>
+#include <iostream>
 #include <fstream>
+#include <cstdio>
 
 using namespace ember;
 namespace opts = boost::program_options;
