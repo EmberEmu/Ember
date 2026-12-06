@@ -95,6 +95,8 @@ std::shared_ptr<log::posix::CommandSink> init_posix_command_sink(const opts::var
 		.timestamp_fmt = args["console_log.timestamp_format"].as<std::string>(),
 		.no_background = args["console_log.no_bg"].as<bool>(),
 		.theme = args["console_log.theme"].as<log::posix::Theme>(),
+		.history = args["console_log.history"].as<bool>(),
+		.hist_path = args["console_log.history_path"].as<std::filesystem::path>(),
 	};
 
 	if(args.contains("console_log.prefix_width")) {
@@ -112,7 +114,9 @@ std::shared_ptr<log::win32::CommandSink> init_win_command_sink(const opts::varia
 		.filter = args["console_log.filter_mask"].as<log::Filter>(),
 		.colours = args["console_log.colours"].as<bool>(),
 		.timestamp = args["console_log.timestamp"].as<bool>(),
-		.timestamp_fmt = args["console_log.timestamp_format"].as<std::string>()
+		.timestamp_fmt = args["console_log.timestamp_format"].as<std::string>(),
+		.history = args["console_log.history"].as<bool>(),
+		.hist_path = args["console_log.history_path"].as<std::filesystem::path>(),
 	};
 
 	if(args.contains("console_log.prefix_width")) {

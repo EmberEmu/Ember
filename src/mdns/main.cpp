@@ -137,6 +137,8 @@ opts::variables_map parse_arguments(const int argc, const char* argv[]) {
 		("console_log.win_ansi", opts::value<bool>()->required())
 		("console_log.timestamp", opts::value<bool>()->required())
 		("console_log.timestamp_format", opts::value<std::string>()->required())
+		("console_log.history", opts::value<bool>()->required())
+		("console_log.history_path", opts::value<std::filesystem::path>()->required())
 		("remote_log.verbosity", opts::value<log::Severity>()->required())
 		("remote_log.filter_mask", opts::value<log::Filter>()->required())
 		("remote_log.service_name", opts::value<std::string>()->required())

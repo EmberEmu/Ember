@@ -10,6 +10,7 @@
 
 #include <logger/Severity.h>
 #include <logger/posix/Themes.h>
+#include <filesystem>
 #include <string>
 
 namespace ember::log::posix {
@@ -24,6 +25,8 @@ struct CommandSinkOptions {
 	unsigned int prefix_width { 0 };
 	bool no_background        { false };
 	Theme theme               { themes::Abyssal };
+	bool history              { false };
+	std::filesystem::path hist_path;
 };
 
 } // log, ember

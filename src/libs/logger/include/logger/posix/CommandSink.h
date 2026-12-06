@@ -12,6 +12,7 @@
 #include <logger/CommandSink.h>
 #include <logger/ConsoleColour.h>
 #include <logger/detail/CommandHistory.h>
+#include <logger/detail/CommandHistoryStore.h>
 #include <logger/posix/CommandSinkOptions.h>
 #include <logger/posix/Themes.h>
 #include <logger/posix/TerminalControl.h>
@@ -45,7 +46,7 @@ class CommandSink final : public log::CommandSink {
 	static constexpr auto max_command_length = 256u;
 	static constexpr auto max_buf_size = 4096u;
 
-	CommandSinkOptions opts_;
+	CommandSinkOptions config_;
 
 	CommandHandler handler_;
 	Autocomplete autocomplete_;
@@ -63,6 +64,7 @@ class CommandSink final : public log::CommandSink {
 	std::size_t cursor_pos_ = 0;
 
 	detail::CommandHistory cmd_history_;
+	std::unique_ptr<detail::CommandHistoryStore> cmd_history_store_;
 
 	boost::container::small_vector<char, sv_reserve> out_buf_;
 

@@ -43,13 +43,13 @@ std::optional<std::string_view> CommandHistory::scroll(ScrollDirection direction
 	return stashed_;
 }
 
-void CommandHistory::insert(std::string command) {
+bool CommandHistory::insert(std::string command) {
 	stashed_.clear();
 
 	// don't insert duplicates of the previous command
 	if(!history_.empty() && history_.back() == command) {
 		index_ = size();
-		return;
+		return false;
 	}
 
 	history_.emplace_back(std::move(command));
@@ -59,6 +59,7 @@ void CommandHistory::insert(std::string command) {
 	}
 
 	index_ = size();
+	return true;
 }
 
 bool CommandHistory::empty() const {
@@ -75,10 +76,6 @@ std::string_view CommandHistory::current() const {
 
 std::size_t CommandHistory::size() const {
 	return history_.size();
-}
-
-constexpr std::size_t CommandHistory::capacity() const {
-	return max_entries_;
 }
 
 bool CommandHistory::scrolling() const {

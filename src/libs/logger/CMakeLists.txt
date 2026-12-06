@@ -33,6 +33,7 @@ add_library(${LIBRARY_NAME} STATIC
     src/ConsoleColour.cpp
     src/detail/PlatformColour.cpp
     src/detail/CommandHistory.cpp
+    src/detail/CommandHistoryStore.cpp
     include/logger/LoggerImpl.h
     include/logger/FileSink.h
     include/logger/HelperMacros.h
@@ -63,6 +64,7 @@ add_library(${LIBRARY_NAME} STATIC
     include/logger/posix/ThemeUtility.h
     include/logger/posix/Keys.h
     include/logger/detail/CommandHistory.h
+    include/logger/detail/CommandHistoryStore.h
 )
 
 if(WIN32)

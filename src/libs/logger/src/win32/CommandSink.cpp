@@ -35,8 +35,14 @@ static constexpr auto text_grey = FOREGROUND_INTENSITY;
 
 CommandSink::CommandSink(CommandSinkOptions options)
 	: log::CommandSink(std::string(sink_name), options.severity, options.filter)
-	, opts_(std::move(options))
-	, prefix_pad_(generate_prefix_padding(opts_.prefix_width)) {
+	, config_(std::move(options))
+	, prefix_pad_(generate_prefix_padding(config_.prefix_width)) {
+	if(config_.history) {
+		cmd_history_store_ = std::make_unique<CommandHistoryStore>(
+			config_.hist_path, cmd_history_
+		);
+	}
+
 	semaphore_ = CreateSemaphore(NULL, 0, 1, NULL);
 
 	if(!semaphore_) {
@@ -65,7 +71,7 @@ void CommandSink::stop() {
 }
 
 void CommandSink::batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records) {
-	if(!opts_.colours) [[unlikely]] {
+	if(!config_.colours) [[unlikely]] {
 		do_batch_write(records);
 	} else { // we can't do batch output if we need to colour each individual log record
 		for(auto& [detail, prefix, data] : records) {
@@ -95,7 +101,7 @@ void CommandSink::do_batch_write(const std::span<std::tuple<RecordDetail, std::s
 	[[indeterminate]] std::array<char, timestamp_buf_size> ts_buffer;
 	std::size_t ts_size = 0;
 
-	if(opts_.timestamp) {
+	if(config_.timestamp) {
 		ts_size = generate_timestamp(ts_buffer);
 	}
 
@@ -154,7 +160,7 @@ void CommandSink::write(Severity severity, Filter type, std::string_view prefix,
 	[[indeterminate]] std::array<char, timestamp_buf_size> ts_buffer;
 	std::size_t ts_size = 0;
 
-	if(opts_.timestamp) {
+	if(config_.timestamp) {
 		ts_size = generate_timestamp(ts_buffer);
 	}
 
@@ -194,7 +200,7 @@ void CommandSink::write(Severity severity, Filter type, std::string_view prefix,
 		throw std::runtime_error("output buffer size != offset, bad calculation");
 	}
 
-	if(opts_.colours) [[likely]] {
+	if(config_.colours) [[likely]] {
 		ConsoleColour concol(severity_colour(severity));
 		write_buffer(out_buf_, false);
 	} else {
@@ -244,7 +250,7 @@ std::string_view CommandSink::suggestion_substring() {
 
 std::size_t CommandSink::generate_timestamp(std::span<char> buffer) {
 	const auto curr_time = current_time();
-	const auto size = put_time(curr_time, opts_.timestamp_fmt, buffer);
+	const auto size = put_time(curr_time, config_.timestamp_fmt, buffer);
 
 	if(!size) [[unlikely]] {
 		throw std::runtime_error("timestamp formatting failed");
@@ -270,9 +276,9 @@ void CommandSink::redraw_prompt(bool update_cursor) {
 
 	// process command
 	const auto suggested = suggestion_substring();
-	const auto clamp = std::min(width - opts_.prompt.size() - 1, command_.size());
+	const auto clamp = std::min(width - config_.prompt.size() - 1, command_.size());
 	const auto user_input = std::format("{}{}", command_, suggested);
-    const std::string full_input = std::format("{}{}", opts_.prompt, user_input);
+    const std::string full_input = std::format("{}{}", config_.prompt, user_input);
 
 	[[indeterminate]] boost::container::small_vector<CHAR_INFO, reserve_buf_size> buffer(
 		width, boost::container::default_init
@@ -286,10 +292,10 @@ void CommandSink::redraw_prompt(bool update_cursor) {
 	for(std::size_t i = 0; i < full_input.size() && i < width; ++i) {
 		buffer[i].Char.AsciiChar = full_input[i];
 	
-		if(opts_.colours) {
-			if(i < opts_.prompt.size()) {
+		if(config_.colours) {
+			if(i < config_.prompt.size()) {
 				buffer[i].Attributes = text_grey;
-			} else if(i < opts_.prompt.size() + command_.size()) {
+			} else if(i < config_.prompt.size() + command_.size()) {
 				buffer[i].Attributes = text_white;
 			} else {
 				buffer[i].Attributes = text_grey;
@@ -317,7 +323,7 @@ void CommandSink::redraw_prompt(bool update_cursor) {
 
 	if(update_cursor) {
 		COORD cursor{
-			.X = gsl::narrow_cast<SHORT>(opts_.prompt.size() + clamp),
+			.X = gsl::narrow_cast<SHORT>(config_.prompt.size() + clamp),
 			.Y = bottom
 		};
 
@@ -339,7 +345,7 @@ void CommandSink::dispatch_command() {
 	if(!invoke(command_)) {
 		std::string_view msg = "Unable to execute command, no command handler has been registered";
 
-		if(opts_.colours) {
+		if(config_.colours) {
 			ConsoleColour concol(Colour::white_on_red_bg);
 			write_buffer(msg, true);
 		} else {
@@ -347,7 +353,12 @@ void CommandSink::dispatch_command() {
 		}
 	}
 
-	cmd_history_.insert(command_);
+	if(cmd_history_store_) {
+		cmd_history_store_->insert(std::move(command_));
+	} else {
+		cmd_history_.insert(std::move(command_));
+	}
+
 	command_.clear();
 	redraw_prompt();
 }
@@ -369,7 +380,7 @@ void CommandSink::delete_character(const bool current) {
 	CONSOLE_SCREEN_BUFFER_INFO info{};
 	GetConsoleScreenBufferInfo(handle, &info);
 
-	auto rel_pos = info.dwCursorPosition.X - opts_.prompt.size();
+	auto rel_pos = info.dwCursorPosition.X - config_.prompt.size();
 
 	if(current) {
 		command_.erase(rel_pos, 1);
@@ -391,7 +402,7 @@ void CommandSink::delete_character(const bool current) {
 
 	update_suggestion();
 	redraw_prompt();
-	info.dwCursorPosition.X = gsl::narrow_cast<SHORT>(opts_.prompt.size() + rel_pos);
+	info.dwCursorPosition.X = gsl::narrow_cast<SHORT>(config_.prompt.size() + rel_pos);
 	SetConsoleCursorPosition(handle, info.dwCursorPosition);
 }
 
@@ -400,11 +411,11 @@ void CommandSink::buffer_scroll(CursorDirection dir) {
 	CONSOLE_SCREEN_BUFFER_INFO info{};
 	GetConsoleScreenBufferInfo(handle, &info);
 
-	if(info.dwCursorPosition.X < opts_.prompt.size()) {
+	if(info.dwCursorPosition.X < config_.prompt.size()) {
 		return;
 	}
 
-	auto rel_pos = info.dwCursorPosition.X - opts_.prompt.size();
+	auto rel_pos = info.dwCursorPosition.X - config_.prompt.size();
 
 	if(GetAsyncKeyState(VK_MENU) < 0) {
 		if(dir == CursorDirection::back && rel_pos) {
@@ -438,7 +449,7 @@ void CommandSink::buffer_scroll(CursorDirection dir) {
 	}
 
 	// back to absolute position
-	info.dwCursorPosition.X = gsl::narrow_cast<SHORT>(opts_.prompt.size() + rel_pos);
+	info.dwCursorPosition.X = gsl::narrow_cast<SHORT>(config_.prompt.size() + rel_pos);
 	SetConsoleCursorPosition(handle, info.dwCursorPosition);
 }
 
@@ -447,7 +458,7 @@ void CommandSink::insert_character(char ch) {
 	CONSOLE_SCREEN_BUFFER_INFO info{};
 	GetConsoleScreenBufferInfo(handle, &info);
 
-	auto rel_pos = info.dwCursorPosition.X - opts_.prompt.size();
+	auto rel_pos = info.dwCursorPosition.X - config_.prompt.size();
 
 	if(rel_pos != command_.size()) {
 		command_.insert(rel_pos, &ch, 1);
@@ -469,7 +480,7 @@ void CommandSink::insert_character(char ch) {
 
 	redraw_prompt();
 
-	info.dwCursorPosition.X = gsl::narrow_cast<SHORT>(opts_.prompt.size() + rel_pos);
+	info.dwCursorPosition.X = gsl::narrow_cast<SHORT>(config_.prompt.size() + rel_pos);
 	SetConsoleCursorPosition(handle, info.dwCursorPosition);
 }
 
@@ -556,9 +567,9 @@ void CommandSink::cursor_reposition(const CursorPosition position) {
 	GetConsoleScreenBufferInfo(handle, &info);
 
 	if(position == CursorPosition::start) {
-		info.dwCursorPosition.X = gsl::narrow_cast<SHORT>(opts_.prompt.size());
+		info.dwCursorPosition.X = gsl::narrow_cast<SHORT>(config_.prompt.size());
 	} else if(position == CursorPosition::end) {
-		info.dwCursorPosition.X = gsl::narrow_cast<SHORT>(opts_.prompt.size() + command_.size());
+		info.dwCursorPosition.X = gsl::narrow_cast<SHORT>(config_.prompt.size() + command_.size());
 	}
 
 	SetConsoleCursorPosition(handle, info.dwCursorPosition);
@@ -569,9 +580,16 @@ static std::wstring utf8_to_utf16(const std::string_view str) {
 		return {};
 	}
 
-	auto size_needed = MultiByteToWideChar(CP_UTF8, 0, str.data(), gsl::narrow_cast<int>(str.size()), nullptr, 0);
+	const auto size_needed = MultiByteToWideChar(
+		CP_UTF8, 0, str.data(), gsl::narrow_cast<int>(str.size()), nullptr, 0
+	);
+
 	std::wstring wstr(size_needed, L'\0');
-	MultiByteToWideChar(CP_UTF8, 0, str.data(), static_cast<int>(str.size()), wstr.data(), size_needed);
+
+	MultiByteToWideChar(
+		CP_UTF8, 0, str.data(), static_cast<int>(str.size()), wstr.data(), size_needed
+	);
+
 	return wstr;
 }
 

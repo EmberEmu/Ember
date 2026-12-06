@@ -24,7 +24,7 @@ class CommandHistory final {
 	std::string stashed_;
 
 public:
-	static constexpr auto default_max_entries { 10u };
+	static constexpr auto default_max_entries { 100u };
 
 	explicit CommandHistory(std::size_t max_entries = default_max_entries);
 
@@ -33,13 +33,24 @@ public:
 	};
 
 	std::optional<std::string_view> scroll(ScrollDirection direction, std::string_view current = {});
-	void insert(std::string command);
+	bool insert(std::string command);
 
 	bool empty() const;
 	std::size_t size() const;
-	constexpr std::size_t capacity() const;
 	std::string_view current() const;
 	bool scrolling() const;
+
+	constexpr std::size_t capacity() const {
+		return max_entries_;
+	}
+
+	auto begin() const {
+		return history_.begin();
+	}
+
+	auto end() const {
+		return history_.end();
+	}
 };
 
 } // detail, log, ember

@@ -25,10 +25,16 @@ namespace ember::log::posix {
 constexpr std::string_view ansi_reset = "\x1b[0m"; // clears all attributes
 constexpr std::string_view ansi_erase = "\033[K";  // erase to end of line
 
-CommandSink::CommandSink(CommandSinkOptions options)
-	: log::CommandSink(std::string(sink_name), options.severity, options.filter)
-	, opts_(std::move(options))
-	, prefix_pad_(detail::generate_prefix_padding(opts_.prefix_width)) {
+CommandSink::CommandSink(CommandSinkOptions config)
+	: log::CommandSink(std::string(sink_name), config.severity, config.filter)
+	, config_(std::move(config))
+	, prefix_pad_(detail::generate_prefix_padding(config_.prefix_width)) {
+	if(config_.history) {
+		cmd_history_store_ = std::make_unique<CommandHistoryStore>(
+			config_.hist_path, cmd_history_
+		);
+	}
+
 	const auto [rows, _] = terminal_.get_size();
 	terminal_.set_log_region(rows);
 
@@ -52,7 +58,7 @@ void CommandSink::stop() {
 }
 
 void CommandSink::batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records) {
-	if(!opts_.colours) [[unlikely]] {
+	if(!config_.colours) [[unlikely]] {
 		do_batch_write(records);
 	} else { // we can't do batch output if we need to colour each individual log record - todo, we can in this sink, actually
 		for(auto& [detail, prefix, data] : records) {
@@ -79,7 +85,7 @@ void CommandSink::do_batch_write(const std::span<std::tuple<RecordDetail, std::s
 	[[indeterminate]] std::array<char, timestamp_buf_size> ts_buffer;
 	std::size_t ts_size = 0;
 
-	if(opts_.timestamp) {
+	if(config_.timestamp) {
 		ts_size = generate_timestamp(ts_buffer);
 	}
 
@@ -141,7 +147,7 @@ void CommandSink::write(Severity severity, Filter type,	std::string_view prefix,
 	[[indeterminate]] std::array<char, timestamp_buf_size> ts_buffer;
 	std::size_t ts_size = 0;
 
-	if(opts_.timestamp) {
+	if(config_.timestamp) {
 		ts_size = generate_timestamp(ts_buffer);
 	}
 
@@ -163,18 +169,18 @@ void CommandSink::write(Severity severity, Filter type,	std::string_view prefix,
 		+ sevsv.size();
 
 	std::lock_guard guard(console_lock_);
-	const auto& theme = opts_.theme;
+	const auto& theme = config_.theme;
 
 	const auto prefix_style = severity_style(theme.prefix, severity);
 	const auto tag_style = severity_style(theme.tag, severity);
 	const auto text_style = severity_style(theme.text, severity);
 
-	if(opts_.colours) {
-		if(!opts_.no_background) {
+	if(config_.colours) {
+		if(!config_.no_background) {
 			buff_req_size += theme.bg.size();
 		}
 
-		if(opts_.timestamp) {
+		if(config_.timestamp) {
 			buff_req_size += theme.timestamp.size();
 		}
 
@@ -184,7 +190,7 @@ void CommandSink::write(Severity severity, Filter type,	std::string_view prefix,
 		buff_req_size += ansi_erase.size();
 		buff_req_size += theme.reset.size();
 
-		if(!opts_.no_background) {
+		if(!config_.no_background) {
 			buff_req_size += theme.bg.size();
 		} else {
 			buff_req_size += ansi_reset.size();
@@ -205,12 +211,12 @@ void CommandSink::write(Severity severity, Filter type,	std::string_view prefix,
 	};
 
 	// generate output
-	if(opts_.colours) [[likely]] {
-		if(!opts_.no_background) {
+	if(config_.colours) [[likely]] {
+		if(!config_.no_background) {
 			append(theme.bg);
 		}
 
-		if(opts_.timestamp) {
+		if(config_.timestamp) {
 			append(theme.timestamp);
 			append(timestamp);
 		}
@@ -225,7 +231,7 @@ void CommandSink::write(Severity severity, Filter type,	std::string_view prefix,
 		append(ansi_erase);
 		append(theme.reset);
 
-		if(!opts_.no_background) {
+		if(!config_.no_background) {
 			append(theme.bg);
 		} else {
 			append(ansi_reset);
@@ -259,7 +265,7 @@ void CommandSink::write(Severity severity, Filter type,	std::string_view prefix,
 
 std::size_t CommandSink::generate_timestamp(std::span<char> buffer) {
 	const auto curr_time = detail::current_time();
-	const auto size = detail::put_time(curr_time, opts_.timestamp_fmt, buffer);
+	const auto size = detail::put_time(curr_time, config_.timestamp_fmt, buffer);
 
 	if(!size) [[unlikely]] {
 		throw std::runtime_error("timestamp formatting failed");
@@ -294,8 +300,8 @@ void CommandSink::redraw_prompt() {
 
     const auto [rows, cols] = terminal_.get_size();
 	
-    const auto available = cols > opts_.prompt.size() + 1?
-		static_cast<std::size_t>(cols) - opts_.prompt.size() - 1 : 0u; // todo, size_t literal
+    const auto available = cols > config_.prompt.size() + 1?
+		static_cast<std::size_t>(cols) - config_.prompt.size() - 1 : 0u; // todo, size_t literal
 
     const auto visible_command = command_.substr(0, available);
     const auto suggestion = suggestion_substring();
@@ -307,7 +313,7 @@ void CommandSink::redraw_prompt() {
     const auto visible_cursor = std::min(cursor_pos_, command_.size());
 
     const auto cursor_col = std::min(
-		opts_.prompt.size() + visible_cursor + 1, static_cast<std::size_t>(cols)
+		config_.prompt.size() + visible_cursor + 1, static_cast<std::size_t>(cols)
 	);
 
 	std::size_t offset = 0;
@@ -329,7 +335,7 @@ void CommandSink::redraw_prompt() {
 		offset += fragment.size();
 	};
 
-	const auto& theme = opts_.theme;
+	const auto& theme = config_.theme;
 
     append("\x1b[?25l"); // hide cursor
 	append("\x1b[");
@@ -337,19 +343,19 @@ void CommandSink::redraw_prompt() {
 	append(";1H"); // move
     append("\x1b[2K"); // erase line
 
-    if(opts_.colours) {
+    if(config_.colours) {
         append(theme.prompt);
     }
 
-	append(opts_.prompt);
+	append(config_.prompt);
 
-    if(opts_.colours) {
+    if(config_.colours) {
 		append(theme.input);
     }
 
 	append(visible_command);
 
-    if(opts_.colours) {
+    if(config_.colours) {
 		append(theme.suggestion);
     }
 
@@ -380,17 +386,21 @@ void CommandSink::dispatch_command() {
 		constexpr std::string_view message =
 			"Unable to execute command, no command handler has been registered\n";
 
-		if(opts_.colours) {
+		if(config_.colours) {
 			std::lock_guard guard(console_lock_);
-			terminal_.write(opts_.theme.text.conerr);
+			terminal_.write(config_.theme.text.conerr);
 			write_buffer(std::span(message.data(), message.size()), false);
-			terminal_.write(opts_.theme.reset);
+			terminal_.write(config_.theme.reset);
 		} else {
 			write_buffer(std::span(message.data(), message.size()), false);
 		}
 	}
 
-	cmd_history_.insert(command_);
+	if(cmd_history_store_) {
+		cmd_history_store_->insert(std::move(command_));
+	} else {
+		cmd_history_.insert(std::move(command_));
+	}
 
 	command_.clear();
 	cursor_pos_ = 0;
@@ -673,10 +683,10 @@ bool CommandSink::invoke(const std::string_view command) {
 
 void CommandSink::set_theme(Theme theme) {
 	std::lock_guard guard(console_lock_);
-	opts_.theme = std::move(theme);
+	config_.theme = std::move(theme);
 
-	if(opts_.colours && !opts_.no_background) {
-		terminal_.write(opts_.theme.bg);
+	if(config_.colours && !config_.no_background) {
+		terminal_.write(config_.theme.bg);
 	}
 }
 
