@@ -163,7 +163,7 @@ auto PINAuthenticator::prepare(std::string_view secret, const utility::ClockBase
 PINAuthenticator::PreparedAuthenticator::PreparedAuthenticator(std::string_view secret, const utility::ClockBase& clock)
 	: clock(clock)
 	, hmac(Botan::MessageAuthenticationCode::create_or_throw("HMAC(SHA-1)")) {
-	BOOST_ASSERT_MSG(hmac->output_length() == HashBytes{}.size(), "Bad hash size");
+	BOOST_ASSERT_MSG(hmac->output_length() == hash_sizes::sha160, "Bad hash size");
 
 	std::inplace_vector<std::uint8_t, key_length> buffer(
 		Botan::base32_decode_max_output(secret.size())
