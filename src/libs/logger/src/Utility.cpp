@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <chrono>
 #include <iomanip>
+#include <iostream>
 #include <stdexcept>
 #include <cstring>
 

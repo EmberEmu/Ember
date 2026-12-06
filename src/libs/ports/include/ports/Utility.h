@@ -10,8 +10,7 @@
 
 #include <ports/Forward.h>
 #include <ports/Protocol.h>
-#include <istream>
-#include <ostream>
+#include <iostream>
 
 namespace ember::ports {
 

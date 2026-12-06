@@ -10,7 +10,7 @@
 #include <boost/endian/conversion.hpp>
 #include <boost/container/small_vector.hpp>
 #include <thread>
-#include <iostream>
+#include <fstream>
 
 namespace ember {
 

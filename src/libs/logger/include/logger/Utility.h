@@ -13,7 +13,7 @@
 #include <logger/Severity.h>
 #include <logger/posix/Themes.h>
 #include <shared/utility/cstring_view.hpp>
-#include <iostream>
+#include <iosfwd>
 #include <span>
 #include <string>
 #include <string_view>

@@ -11,7 +11,7 @@
 #include "Sink.h"
 #include "PacketLog_generated.h"
 #include <chrono>
-#include <fstream>
+#include <iosfwd>
 #include <memory>
 #include <optional>
 #include <span>
