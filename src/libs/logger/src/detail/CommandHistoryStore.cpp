@@ -29,6 +29,7 @@ CommandHistoryStore::CommandHistoryStore(std::filesystem::path path, CommandHist
 void CommandHistoryStore::restore() {
 	std::ifstream in(path_, std::ios::binary);
 	std::string line;
+	std::size_t inserted = 0;
 
 	while(std::getline(in, line)) {
 		if(in.eof()) {
@@ -41,11 +42,16 @@ void CommandHistoryStore::restore() {
 
 		if(!line.empty()) {
 			history_.insert(std::move(line));
+			++inserted;
 			line.clear(); // reset to known state
 		}
 	}
 
 	in.close();
+
+	if(inserted > history_.capacity() * 2) {
+		compact();
+	}
 }
 
 bool CommandHistoryStore::open_append() {
