@@ -82,8 +82,8 @@ auto CommandHistoryStore::insert(std::string command) -> Result {
 		return Result::stream_error;
 	}
 
-	// once the file has reached double the history capacity, we'll
-	// rewrite the history file to remove the excess command entries
+	// once the number of entries in the history file has reached double the
+	// capacity, rewrite it to remove the excess entries
 	if(++appended_ >= history_.capacity()) {
 		if(!compact()) {
 			return Result::compaction_error;
