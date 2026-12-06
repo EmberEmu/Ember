@@ -19,8 +19,9 @@
 #include <Windows.h>
 #include <algorithm>
 #include <array>
-#include <ostream>
+#include <format>
 #include <iterator>
+#include <ostream>
 #include <string_view>
 #include <cassert>
 #include <cstdio>
@@ -354,7 +355,15 @@ void CommandSink::dispatch_command() {
 	}
 
 	if(cmd_history_store_) {
-		cmd_history_store_->insert(std::move(command_));
+		auto res = cmd_history_store_->insert(std::move(command_));
+		
+		if(res != CommandHistoryStore::Result::success) {
+			const auto msg = std::format(
+				"Internal command sink error: insert failed, code {}", std::to_underlying(res)
+			);
+
+			write_buffer(msg, false);
+		}
 	} else {
 		cmd_history_.insert(std::move(command_));
 	}

@@ -21,15 +21,22 @@ CommandHistoryStore::CommandHistoryStore(std::filesystem::path path, CommandHist
 	, appended_(0) {
 	restore();
 
+	if(appended_ > history_.capacity()) {
+		if(!compact()) {
+			throw std::runtime_error("Command history compaction failed");
+		}
+
+		appended_ = 0;
+	}
+
 	if(!open_append()) {
 		throw std::runtime_error("Unable to open command history file");
 	}
 }
 
-void CommandHistoryStore::restore() {
+bool CommandHistoryStore::restore() {
 	std::ifstream in(path_, std::ios::binary);
 	std::string line;
-	std::size_t inserted = 0;
 
 	while(std::getline(in, line)) {
 		if(in.eof()) {
@@ -42,16 +49,12 @@ void CommandHistoryStore::restore() {
 
 		if(!line.empty()) {
 			history_.insert(std::move(line));
-			++inserted;
+			++appended_;
 			line.clear(); // reset to known state
 		}
 	}
 
-	in.close();
-
-	if(inserted > history_.capacity() * 2) {
-		compact();
-	}
+	return in.good();
 }
 
 bool CommandHistoryStore::open_append() {
@@ -64,34 +67,43 @@ bool CommandHistoryStore::open_append() {
 	return out_.is_open();
 }
 
-void CommandHistoryStore::insert(std::string command) {
+auto CommandHistoryStore::insert(std::string command) -> Result {
 	if(!history_.insert(command)) {
-		return;
+		return Result::success;
 	}
 
-	if(!out_.is_open()) {
-		open_append();
+	if(!open_append()) {
+		return Result::open_error;
 	}
 
-	if(out_) {
-		out_ << command << '\n' << std::flush;
-	} else {
-		return;
+	out_ << command << '\n' << std::flush;
+
+	if(!out_) {
+		return Result::stream_error;
 	}
 
 	// once the file has reached double the history capacity, we'll
 	// rewrite the history file to remove the excess command entries
 	if(++appended_ >= history_.capacity()) {
-		compact();
+		if(!compact()) {
+			return Result::compaction_error;
+		}
+
 		appended_ = 0;
 	}
+
+	return Result::success;
 }
 
-void CommandHistoryStore::compact() {
+bool CommandHistoryStore::compact() {
 	out_.close();
-	save_history();
+	
+	if(!save_history()) {
+		return false;
+	}
+
 	out_.clear();
-	open_append();
+	return open_append();
 }
 
 bool CommandHistoryStore::save_history() const {

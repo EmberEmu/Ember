@@ -17,19 +17,27 @@ namespace ember::log::detail {
 class CommandHistory;
 
 class CommandHistoryStore final {
+public:
+	enum class Result {
+		success,
+		open_error,
+		stream_error,
+		compaction_error
+	};
+
 	std::filesystem::path path_;
 	CommandHistory& history_;
 	std::size_t appended_;
 	std::ofstream out_;
 
 	bool open_append();
-	void restore();
-	void compact();
+	bool restore();
+	bool compact();
 	bool save_history() const;
 
 public:
 	CommandHistoryStore(std::filesystem::path path, CommandHistory& history);
-	void insert(std::string command);
+	Result insert(std::string command);
 };
 
 } // detail, log, ember

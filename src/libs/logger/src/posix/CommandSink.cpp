@@ -397,7 +397,15 @@ void CommandSink::dispatch_command() {
 	}
 
 	if(cmd_history_store_) {
-		cmd_history_store_->insert(std::move(command_));
+		auto res = cmd_history_store_->insert(std::move(command_));
+
+		if(res != CommandHistoryStore::Result::success) {
+			const auto msg = std::format(
+				"Internal command sink error: insert failed, code {}", std::to_underlying(res)
+			);
+
+			write_buffer(msg, false);
+		}
 	} else {
 		cmd_history_.insert(std::move(command_));
 	}
@@ -615,7 +623,7 @@ void CommandSink::write_buffer(std::span<const char> buffer, bool redraw) {
 	std::lock_guard guard(console_lock_);
 
     if(buffer.empty()) {
-        if (redraw) {
+        if(redraw) {
             redraw_prompt();
         }
 
