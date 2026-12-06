@@ -9,6 +9,7 @@
 #pragma once
 
 #include <logger/Severity.h>
+#include <filesystem>
 #include <string>
 
 namespace ember::log::win32 {
@@ -21,6 +22,8 @@ struct CommandSinkOptions {
 	bool timestamp            { true };
 	std::string timestamp_fmt { "%d/%m/%Y %H:%M:%S " };
 	unsigned int prefix_width { 0 };
+	bool history              { false };
+	std::filesystem::path hist_path;
 };
 
 } // log, ember

@@ -13,9 +13,11 @@
 #include <logger/CommandSink.h>
 #include <logger/ConsoleColour.h>
 #include <logger/detail/CommandHistory.h>
+#include <logger/detail/CommandHistoryStore.h>
 #include <logger/win32/CommandSinkOptions.h>
 #include <boost/container/small_vector.hpp>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <span>
 #include <string>
@@ -46,12 +48,13 @@ class CommandSink final : public log::CommandSink {
 	static constexpr auto timestamp_buf_size = 64u;
 	static constexpr auto max_buf_size = 4096u;
 
-	CommandSinkOptions opts_;
+	CommandSinkOptions config_;
 
 	CommandHandler handler_;
 	Autocomplete autocomplete_;
 	CompletionHintHandler suggestion_;
 	detail::CommandHistory cmd_history_;
+	std::unique_ptr<detail::CommandHistoryStore> cmd_history_store_;
 
 	std::mutex handler_lock_;
 	std::recursive_mutex console_lock_;

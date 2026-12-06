@@ -28,7 +28,7 @@ class ConsoleSink final : public Sink {
 	static constexpr auto timestamp_buf_size = 64u;
 	static inline std::mutex colour_lock;
 
-	const ConsoleSinkOptions opts_;
+	const ConsoleSinkOptions config_;
 	std::string prefix_pad_;
 
 	boost::container::small_vector<char, sv_reserve> out_buf_;
