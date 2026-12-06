@@ -22,11 +22,6 @@ struct MockClock final : utility::ClockBase {
 	explicit MockClock(std::chrono::system_clock::time_point timepoint)
 		: timepoint(timepoint) {}
 
-	void set_timestamp(std::uint64_t timestamp) {
-		timepoint = std::chrono::system_clock::time_point(
-			std::chrono::seconds(timestamp));
-	}
-
 	std::chrono::system_clock::time_point now() const override {
 		return timepoint;
 	}
