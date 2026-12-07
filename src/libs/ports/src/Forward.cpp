@@ -62,7 +62,7 @@ bool  Forward::locate_result_handler(std::uint16_t port, ports::upnp::LocateResu
 			log(Severity::info, "[UPnP] Port {} successfully forwarded", port);
 			mapping_active_ = true;
 		} else {
-			log(Severity::error, "[UPnP] Port forwarding failed, error {}", ec.value());
+			log(Severity::error, "[UPnP] Port forwarding failed, {}", ec.what());
 		}
 
 	});
