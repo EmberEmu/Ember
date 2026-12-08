@@ -389,10 +389,10 @@ void CommandSink::dispatch_command() {
 		if(config_.colours) {
 			std::lock_guard guard(console_lock_);
 			terminal_.write(config_.theme.text.conerr);
-			write_buffer(std::span(message.data(), message.size()), false);
+			write_buffer(message, false);
 			terminal_.write(config_.theme.reset);
 		} else {
-			write_buffer(std::span(message.data(), message.size()), false);
+			write_buffer(message, false);
 		}
 	}
 
