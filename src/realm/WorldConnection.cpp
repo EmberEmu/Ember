@@ -39,9 +39,9 @@ void WorldConnection::shutdown() {
 asio::awaitable<void>
 WorldConnection::resolve(asio::io_context& service, std::string host, std::string port) {
 	asio::ip::tcp::resolver resolver(service);
-	const auto& [ar_ec, endpoints] = co_await resolver.async_resolve(host, port, asio::as_tuple);
+	const auto& [ec, endpoints] = co_await resolver.async_resolve(host, port, asio::as_tuple);
 
-	if(ar_ec) {
+	if(ec) {
 		co_return;
 	}
 

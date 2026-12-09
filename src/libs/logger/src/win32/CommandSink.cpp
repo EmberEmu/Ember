@@ -736,6 +736,7 @@ void CommandSink::update_suggestion() {
 		suggested_ = suggestion_(command_);
 	}
 }
+
 void CommandSink::register_handler(CommandHandler handler) {
 	std::lock_guard lock(handler_lock_);
 	handler_ = std::move(handler);

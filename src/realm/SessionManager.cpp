@@ -96,7 +96,7 @@ void SessionManager::stop() {
  * Reserves a new session ID, attempting to keep it below the defined wrap value.
  * IDs larger than the wrap threshold can be generated, but it'd be very impressive
  * if that happens in reality.
-
+ *
  * This is primarily about generating an ID that isn't going to be too onerous to
  * type in a command, while providing some protection against an ID being quickly
  * recycled between an ID being displayed and a command input acting on that ID
