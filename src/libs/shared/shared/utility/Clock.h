@@ -13,8 +13,8 @@
 namespace ember::utility {
 
 /* 
- * This is intended to be used to allow for easier unit testing of functions
- * that use std::chrono clocks but need to be able to set fixed points during tests.
+ * This is intended to allow for easier unit testing of functions that use
+ * std::chrono clocks but need to be able to set fixed points during tests.
  */
 template<typename ClockType>
 class ClockBase {
