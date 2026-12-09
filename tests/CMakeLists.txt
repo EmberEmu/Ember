@@ -40,6 +40,7 @@ set(EXECUTABLE_SRC
     PacketCrypto.cpp
     Protogen.cpp
     PackedGuid.cpp
+    CommandHistory.cpp
 )
 
 if(WIN32)
