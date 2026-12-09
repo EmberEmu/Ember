@@ -36,15 +36,15 @@ using namespace ember;
 namespace opts = boost::program_options;
 namespace fs = std::filesystem;
 
-int launch(const opts::variables_map& args);
+int launch(const opts::variables_map& args, log::Logger& logger);
 opts::variables_map parse_arguments(int argc, const char* argv[]);
 std::vector<std::string> fetch_definitions(std::span<const std::string> paths);
 void print_dbc_table(const dbc::types::Definitions& defs);
 void print_dbc_fields(const dbc::types::Definitions& defs);
-void handle_options(const opts::variables_map& args, const dbc::types::Definitions& defs);
+void handle_options(const opts::variables_map& args, const dbc::types::Definitions& defs, log::Logger& logger);
 void configure_logger(log::Logger& logger, const opts::variables_map& args);
 std::vector<std::string> load_documents(std::span<const std::string> paths);
-dbc::types::Definitions run_parser(std::span<std::string> buffers);
+dbc::types::Definitions run_parser(std::span<std::string> buffers, log::Logger& logger);
 
 int main(int argc, const char* argv[]) try {
 	const auto args = parse_arguments(argc, argv);
@@ -52,27 +52,27 @@ int main(int argc, const char* argv[]) try {
 	log::Logger logger;
 	configure_logger(logger, args);
 
-	return launch(args);
+	return launch(args, logger);
 } catch(const std::exception& e) {
 	std::println(stderr, "{}", e.what());
 	return EXIT_FAILURE;
 }
 
-int launch(const opts::variables_map& args) try {
+int launch(const opts::variables_map& args, log::Logger& logger) try {
 	const auto def_paths = args["definitions"].as<std::vector<std::string>>();
-	std::vector<std::string> paths = fetch_definitions(def_paths);
+	const std::vector<std::string> paths = fetch_definitions(def_paths);
 	std::vector<std::string> buffers = load_documents(paths);
-	const dbc::types::Definitions definitions = run_parser(buffers);
-	handle_options(args, definitions);
+	const dbc::types::Definitions definitions = run_parser(buffers, logger);
+	handle_options(args, definitions, logger);
 	return EXIT_SUCCESS;
 } catch(const std::exception& e) {
-	LOG_FATAL_GLOB << e.what() << LOG_SYNC;
+	SLOG_FATAL(logger, e.what());
 	return EXIT_FAILURE;
 }
 
-dbc::types::Definitions run_parser(std::span<std::string> buffers) {
+dbc::types::Definitions run_parser(std::span<std::string> buffers, log::Logger& logger) {
 	dbc::types::Definitions definitions;
-	dbc::Parser parser;
+	dbc::Parser parser(logger);
 
 	for(auto& buffer : buffers) {
 		auto definition = parser.parse(buffer);
@@ -134,8 +134,8 @@ void configure_logger(log::Logger& logger, const opts::variables_map& args) {
 	log::global_logger(logger);
 }
 
-void handle_options(const opts::variables_map& args, const dbc::types::Definitions& defs) {
-	dbc::Validator validator;
+void handle_options(const opts::variables_map& args, const dbc::types::Definitions& defs, log::Logger& logger) {
+	dbc::Validator validator(logger);
 	auto opts = dbc::Validator::val_skip_foreign_keys;
 
 	// if we're doing code generation for a DBC that references other DBCs, we
@@ -162,25 +162,25 @@ void handle_options(const opts::variables_map& args, const dbc::types::Definitio
 	if(args["dbc-gen"].as<bool>()) {
 		for(const auto& dbc : defs) {
 			if(dbc->type == dbc::types::Type::t_struct) {
-				dbc::generate_dbc_template(static_cast<const dbc::types::Struct*>(dbc.get()), out);
+				dbc::generate_dbc_template(static_cast<const dbc::types::Struct*>(dbc.get()), out, logger);
 			}
 		}
 	}
 
 	if(args["disk"].as<bool>()) {
-		dbc::generate_common(defs, out, args["templates"].as<std::string>());
-		dbc::generate_disk_source(defs, out, args["templates"].as<std::string>());
+		dbc::generate_common(defs, out, args["templates"].as<std::string>(), logger);
+		dbc::generate_disk_source(defs, out, args["templates"].as<std::string>(), logger);
 	}
 
 	if(args["sql-schema"].as<bool>()) {
-		dbc::generate_sql_ddl(defs, out);
+		dbc::generate_sql_ddl(defs, out, logger);
 	}
 
 	if(args["sql-data"].as<bool>()) {
-		dbc::generate_sql_dml(defs, out);
+		dbc::generate_sql_dml(defs, out, logger);
 	}
 
-	LOG_DEBUG_GLOB << "Done!" << LOG_ASYNC;
+	LOG_DEBUG(logger, "Done!");
 }
 
 void print_dbc_table(const dbc::types::Definitions& defs) {

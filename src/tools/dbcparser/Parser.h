@@ -10,6 +10,7 @@
 
 #include "Exception.h"
 #include "Types.h"
+#include <logger/LoggerFwd.h>
 #include <rapidxml.hpp>
 #include <memory>
 #include <span>
@@ -25,6 +26,8 @@ class Parser final {
 	struct UniqueCheck {
 		bool type, name, alias, options;
 	};
+
+	log::Logger& logger_;
 
 	template<typename T>
 	const std::string_view value_string_view(const T* node) const;
@@ -48,6 +51,7 @@ class Parser final {
 	void assign_unique(std::string_view& type, bool& exists, const rapidxml::xml_node<>* node);
 
 public:
+	Parser(log::Logger& logger);
 	types::Definitions parse(std::string& document);
 };
 

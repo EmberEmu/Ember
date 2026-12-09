@@ -116,8 +116,8 @@ public:
 	}
 };
 
-void generate_dbc_template(const types::Struct* dbc, const std::string& out_path) {
-	LOG_INFO_GLOB << "Generating template for " << dbc->name << LOG_ASYNC;
+void generate_dbc_template(const types::Struct* dbc, const std::string& out_path, log::Logger& logger) {
+	LOG_INFO(logger, "Generating template for {}", dbc->name);
 
 	std::ofstream file(std::format("{}.dbc", out_path, dbc->name), std::ofstream::binary);
 	
@@ -157,7 +157,7 @@ void generate_dbc_template(const types::Struct* dbc, const std::string& out_path
 		throw std::runtime_error("An error occurred during DBC template generation");
 	}
 
-	LOG_DEBUG_GLOB << "Completed template generation for " << dbc->name << LOG_ASYNC;
+	LOG_DEBUG(logger, "Completed template generation for {}", dbc->name);
 }
 
 } // dbc, ember

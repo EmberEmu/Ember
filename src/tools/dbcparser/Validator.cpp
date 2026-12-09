@@ -24,7 +24,7 @@ namespace ember::dbc {
  * Only child structs of the root node are considered for matches.
  */
 std::optional<std::reference_wrapper<const types::Field>> Validator::locate_fk_parent(const std::string_view parent) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	for(auto& def : *definitions_) {
 		if(def->name != parent) { //!= for the sake of one less layer of nesting
@@ -50,7 +50,7 @@ std::optional<std::reference_wrapper<const types::Field>> Validator::locate_fk_p
 }
 
 void Validator::check_foreign_keys(const types::Field& field) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	for(const auto& key : field.keys) {
 		if(key.type == "foreign") {
@@ -84,7 +84,7 @@ void Validator::check_foreign_keys(const types::Field& field) {
  * thing.
 */
 void Validator::check_multiple_definitions(const types::Base* def) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	if(std::ranges::find(names_, def->name) == names_.end()) {
 		names_.emplace_back(def->name);
@@ -125,7 +125,7 @@ void Validator::check_multiple_definitions(const types::Base* def) {
 }
 
 void Validator::check_key_types(const types::Field& field) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	for(const auto& key : field.keys) {
 		if(key.type != "primary" && key.type != "foreign") {
@@ -143,7 +143,7 @@ void Validator::check_key_types(const types::Field& field) {
 }
 
 void Validator::check_dup_key_types(const types::Struct* def) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	bool has_primary = false;
 
@@ -175,7 +175,7 @@ void Validator::check_dup_key_types(const types::Struct* def) {
 }
 
 void Validator::add_user_type(TreeNode<std::string>* node, const std::string_view type) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	if(std::ranges::find_if(node->children,
 		[&type](const std::unique_ptr<TreeNode<std::string>>& i) {
@@ -189,7 +189,7 @@ void Validator::add_user_type(TreeNode<std::string>* node, const std::string_vie
 }
 
 void Validator::map_struct_types(TreeNode<std::string>* parent, const types::Struct* def) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	reserved_keyword_test(def->name);
 	add_user_type(parent, def->name);
@@ -214,7 +214,7 @@ void Validator::map_struct_types(TreeNode<std::string>* parent, const types::Str
 }
 
 void Validator::recursive_type_parse(TreeNode<std::string>* parent, const types::Base* def) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	switch(def->type) {
 		case types::Type::t_struct:
@@ -236,7 +236,7 @@ void Validator::recursive_type_parse(TreeNode<std::string>* parent, const types:
 bool Validator::recursive_ascent_field_type_check(const std::string& type,
                                                   const TreeNode<std::string>* node,
                                                   const TreeNode<std::string>* prev_node) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	// no parent found, must be trying to ascend from the root node
 	if(!node) {
@@ -269,7 +269,7 @@ bool Validator::recursive_ascent_field_type_check(const std::string& type,
  * increasing the complexity to improve it.
  */
 void Validator::check_field_types(const types::Struct* def, const TreeNode<std::string>* curr_def) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	for(const auto& field : def->fields) {
 		auto components = extract_components(field.underlying_type);
@@ -291,7 +291,7 @@ void Validator::check_field_types(const types::Struct* def, const TreeNode<std::
 
 const TreeNode<std::string>* Validator::locate_type_node(const std::string_view name,
                                                          const TreeNode<std::string>* node) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	auto it = std::ranges::find_if(node->children,
 		[&name](const std::unique_ptr<TreeNode<std::string>>& i) {
@@ -306,7 +306,7 @@ const TreeNode<std::string>* Validator::locate_type_node(const std::string_view 
 }
 
 void Validator::validate_struct(const types::Struct* def, const TreeNode<std::string>* types) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	auto node = locate_type_node(def->name, types);
 
@@ -350,7 +350,6 @@ void Validator::validate_struct(const types::Struct* def, const TreeNode<std::st
 
 template<typename T>
 void Validator::range_check(long long value) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
 	if(value < std::numeric_limits<T>::lowest() || value > std::numeric_limits<T>::max()) {
 		const auto str = std::format(
 			"Enum option value is out of bounds: {} is not within the range of {}",
@@ -376,7 +375,7 @@ void Validator::reserved_keyword_test(const std::string_view name) {
 }
 
 void Validator::validate_enum_option_value(const std::string_view type, const std::string_view value) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	int base = value.find("0x") == std::string::npos? 10 : 16;
 	std::string set = base == 10? "-0123456789" : "0123456789ABCDEFx";
@@ -405,7 +404,7 @@ void Validator::validate_enum_option_value(const std::string_view type, const st
 }
 
 void Validator::validate_enum_options(const types::Enum* def) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	std::unordered_map<std::string_view, std::string_view> options;
 	
@@ -421,10 +420,8 @@ void Validator::validate_enum_options(const types::Enum* def) {
 			[option](std::pair<std::string_view, std::string_view> i) {
 				return i.second == option.second;
 		}) != options.end()) {
-			LOG_DEBUG_GLOB
-				<< "Duplicate index found for "
-				<< option.first << " in " << def->name
-			    << ": " << option.second << LOG_ASYNC;
+			LOG_DEBUG(logger_, "Duplicate index found for {} in {} : {}",
+				option.first, def->name, option.second);
 		}
 
 		options.insert_or_assign(option.first, option.second);
@@ -432,13 +429,13 @@ void Validator::validate_enum_options(const types::Enum* def) {
 }
 
 void Validator::validate_enum(const types::Enum* def) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 	validate_enum_options(def);
 }
 
 void Validator::validate_definition(const types::Base* def) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
-	LOG_DEBUG_GLOB << "Validating " << def->name << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
+	LOG_DEBUG(logger_, "Validating {}", def->name);
 
 	switch(def->type) {
 		case types::Type::t_struct:
@@ -461,7 +458,7 @@ void Validator::validate_definition(const types::Base* def) {
  * user-defined types are valid. The type tree begins with a root node.
 */
 void Validator::build_type_tree() {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	root_.t = "_ROOT_";
 
@@ -482,7 +479,7 @@ void Validator::print_type_tree(const TreeNode<std::string>* types, std::size_t 
 }
 
 void Validator::validate(const types::Definitions& definitions, const Options options) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	// reset the validation state
 	root_ = TreeNode<std::string>{};

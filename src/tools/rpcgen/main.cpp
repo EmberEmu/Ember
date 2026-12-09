@@ -22,7 +22,7 @@
 using namespace ember;
 namespace opts = boost::program_options;
 
-int launch(const opts::variables_map& args);
+int launch(const opts::variables_map& args, log::Logger& logger);
 void configure_logger(log::Logger& logger, const opts::variables_map& args);
 opts::variables_map parse_arguments(int argc, const char* argv[]);
 
@@ -30,13 +30,13 @@ int main(int argc, const char* argv[]) try {
 	const auto args = parse_arguments(argc, argv);
 	log::Logger logger;
 	configure_logger(logger, args);
-	return launch(args);
+	return launch(args, logger);
 } catch(const std::exception& e) {
 	std::println(stderr, "{}", e.what());
 	return EXIT_FAILURE;
 }
 
-int launch(const opts::variables_map& args) try {
+int launch(const opts::variables_map& args, log::Logger& logger) try {
 	const auto& out_path = args["out"].as<std::string>();
 	const auto& tpl_path = args["tpl"].as<std::string>();
 	const auto& schemas = args["schemas"].as<std::vector<std::string>>();
@@ -44,13 +44,13 @@ int launch(const opts::variables_map& args) try {
 	ember::SchemaParser parser(tpl_path, out_path);
 
 	for(const auto& schema : schemas) {
-		LOG_INFO_GLOB << "Generating service for " << schema << LOG_SYNC;
+		LOG_INFO(logger, "Generating service for {}", schema);
 		parser.generate(schema);
 	}
 
 	return EXIT_SUCCESS;
 } catch (const std::exception& e) {
-	LOG_FATAL_GLOB << e.what() << LOG_SYNC;
+	LOG_FATAL(logger, e.what());
 	return EXIT_FAILURE;
 }
 

@@ -192,9 +192,9 @@ public:
 	}
 };
 
-void write_dbc_dml(const types::Struct& dbc, std::ofstream& out, std::vector<std::byte> data) {
+void write_dbc_dml(const types::Struct& dbc, std::ofstream& out, std::vector<std::byte> data, log::Logger& logger) {
 	if(dbc.fields.empty()) {
-		LOG_WARN_GLOB << "Skipping SQL generation for " << dbc.name << " - table cannot have no columns" << LOG_SYNC;
+		LOG_WARN(logger, "Skipping SQL generation for {} - table cannot have no columns", dbc.name);
 		return;
 	}
 
@@ -208,9 +208,11 @@ void write_dbc_dml(const types::Struct& dbc, std::ofstream& out, std::vector<std
 	stream >> header.record_size;
 	stream >> header.string_block_size;
 
-	LOG_DEBUG_GLOB << dbc.name << ": " << "records: " << header.records << ", record size: "
-	               << header.record_size << ", fields: " << header.fields << ", string block size: "
-	               << header.string_block_size << LOG_SYNC;
+	LOG_DEBUG_STREAM(logger)
+		<< dbc.name << ": " << "records: " << header.records << ", record size: "
+		<< header.record_size << ", fields: " << header.fields << ", string block size: "
+		<< header.string_block_size
+		<< LOG_ASYNC;
 
 	TypeMetrics metrics;
 	walk_dbc_fields(metrics, &dbc, dbc.parent);
@@ -254,7 +256,7 @@ std::vector<std::byte> load_dbc(const std::string& filename) {
 	return data;
 }
 
-void generate_sql_dml(const types::Definitions& defs, const std::string& out_path) {
+void generate_sql_dml(const types::Definitions& defs, const std::string& out_path, log::Logger& logger) {
 	std::ofstream file(out_path + "dbc_data.sql");
 
 	if(!file) {
@@ -266,13 +268,13 @@ void generate_sql_dml(const types::Definitions& defs, const std::string& out_pat
 			continue;
 		}
 
-		LOG_DEBUG_GLOB << "Generating SQL DML for " << def->name << LOG_ASYNC;
+		LOG_DEBUG(logger, "Generating SQL DML for {}", def->name);
 		auto data = load_dbc(std::format("{}.dbc", def->name));
-		write_dbc_dml(static_cast<const types::Struct&>(*def.get()), file, std::move(data));
-		LOG_DEBUG_GLOB << "Completed SQL DML generation for " << def->name << LOG_ASYNC;
+		write_dbc_dml(static_cast<const types::Struct&>(*def.get()), file, std::move(data), logger);
+		LOG_DEBUG(logger, "Completed SQL DML generation for {}", def->name);
 	}
 
-	LOG_INFO_GLOB << "Completed SQL DML generation" << LOG_ASYNC;
+	LOG_INFO(logger, "Completed SQL DML generation");
 }
 
 } // dbc, ember

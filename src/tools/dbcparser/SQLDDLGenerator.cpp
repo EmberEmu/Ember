@@ -183,11 +183,11 @@ public:
 	}
 };
 
-void write_dbc_ddl(const types::Struct& dbc, std::ofstream& out) {
+void write_dbc_ddl(const types::Struct& dbc, std::ofstream& out, log::Logger& logger) {
 	DDLPrinter printer(dbc);
 	
 	if(dbc.fields.empty()) {
-		LOG_WARN_GLOB << "Skipping SQL generation for " << dbc.name << " - table cannot have no columns" << LOG_SYNC;
+		LOG_WARN(logger, "Skipping SQL generation for {} - table cannot have no columns", dbc.name);
 		return;
 	}
 
@@ -196,7 +196,7 @@ void write_dbc_ddl(const types::Struct& dbc, std::ofstream& out) {
 	out << printer.output().view();
 }
 
-void generate_sql_ddl(const types::Definitions& defs, const std::string& out_path) {
+void generate_sql_ddl(const types::Definitions& defs, const std::string& out_path, log::Logger& logger) {
 	std::ofstream file(out_path + "dbc_schema.sql");
 
 	if(!file) {
@@ -208,12 +208,12 @@ void generate_sql_ddl(const types::Definitions& defs, const std::string& out_pat
 			continue;
 		}
 
-		LOG_DEBUG_GLOB << "Generating SQL DDL for " << def->name << LOG_ASYNC;
-		write_dbc_ddl(static_cast<const types::Struct&>(*def.get()), file);
-		LOG_DEBUG_GLOB << "Completed SQL DDL generation for " << def->name << LOG_ASYNC;
+		LOG_DEBUG(logger, "Generating SQL DDL for {}", def->name);
+		write_dbc_ddl(static_cast<const types::Struct&>(*def.get()), file, logger);
+		LOG_DEBUG(logger, "Completed SQL DDL generation for ", def->name);
 	}
 
-	LOG_DEBUG_GLOB << "Completed SQL DDL generation" << LOG_ASYNC;
+	LOG_DEBUG(logger, "Completed SQL DDL generation");
 }
 
 } // dbc, ember

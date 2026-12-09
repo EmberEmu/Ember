@@ -22,12 +22,12 @@
 
 namespace ember::dbc {
 
-void generate_disk_struct_recursive(const types::Struct& def, std::stringstream& definitions, int indent);
-void generate_disk_struct(const types::Struct& def, std::stringstream& definitions, int indent);
-void generate_disk_enum(const types::Enum& def, std::stringstream& definitions, int indent);
-void generate_memory_struct_recursive(const types::Struct& def, std::stringstream& definitions, int indent);
-void generate_memory_struct(const types::Struct& def, std::stringstream& definitions, int indent);
-void generate_memory_enum(const types::Enum& def, std::stringstream& definitions, int indent);
+void generate_disk_struct_recursive(const types::Struct& def, std::stringstream& definitions, int indent, log::Logger& logger);
+void generate_disk_struct(const types::Struct& def, std::stringstream& definitions, int indent, log::Logger& logger);
+void generate_disk_enum(const types::Enum& def, std::stringstream& definitions, int indent, log::Logger& logger);
+void generate_memory_struct_recursive(const types::Struct& def, std::stringstream& definitions, int indent, log::Logger& logger);
+void generate_memory_struct(const types::Struct& def, std::stringstream& definitions, int indent, log::Logger& logger);
+void generate_memory_enum(const types::Enum& def, std::stringstream& definitions, int indent, log::Logger& logger);
 
 class StructFieldEnum final : public types::TypeVisitor {
 	std::vector<std::string> names_;
@@ -50,8 +50,8 @@ public:
 	}
 };
 
-std::optional<std::string_view> locate_type(const types::Struct& base, const std::string& type_name) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+std::optional<std::string_view> locate_type(const types::Struct& base, const std::string& type_name, log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
 
 	for(const auto& f : base.children) {
 		if(f->name == type_name) {
@@ -63,11 +63,11 @@ std::optional<std::string_view> locate_type(const types::Struct& base, const std
 		return std::nullopt;
 	}
 
-	return locate_type(static_cast<types::Struct&>(*base.parent), type_name);
+	return locate_type(static_cast<types::Struct&>(*base.parent), type_name, logger);
 }
 
-std::string parent_alias(const types::Definitions& defs, const std::string_view parent) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+std::string parent_alias(const types::Definitions& defs, const std::string_view parent, log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
 
 	for(const auto& def : defs) {
 		if(def->name == parent) {
@@ -82,8 +82,8 @@ std::string parent_alias(const types::Definitions& defs, const std::string_view 
 	return std::string(parent); // couldn't find parent, will just assume the validator caught the problem, if any
 }
 
-void save_output(const std::string& path, const std::string& name, const std::string& output) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+void save_output(const std::string& path, const std::string& name, const std::string& output, log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
 
 	std::filesystem::path dir(path);
 
@@ -103,8 +103,8 @@ void save_output(const std::string& path, const std::string& name, const std::st
 	}
 }
 
-std::stringstream read_template(const std::string& path, const std::string& file) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+std::stringstream read_template(const std::string& path, const std::string& file, log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
 
 	std::ifstream ifs(path + file);
 	std::stringstream buffer;
@@ -117,11 +117,11 @@ std::stringstream read_template(const std::string& path, const std::string& file
 	return buffer;
 }
 
-void generate_linker(const types::Definitions& defs, const std::string& output, const std::string& path) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+void generate_linker(const types::Definitions& defs, const std::string& output, const std::string& path, log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
 
 	std::regex pattern(R"(([^]+)<%TEMPLATE_LINKING_FUNCTIONS%>([^]+)<%TEMPLATE_LINKING_FUNCTION_CALLS%>([^]+))");
-	std::stringstream buffer(read_template(path, "Linker.cpp_"));
+	std::stringstream buffer(read_template(path, "Linker.cpp_", logger));
 	std::stringstream functions, calls;
 
 	for(const auto& def : defs) {
@@ -136,7 +136,8 @@ void generate_linker(const types::Definitions& defs, const std::string& output, 
 			continue;
 		}
 
-		std::string store_name = def->alias.empty()? pascal_to_underscore(std::string(dbc->name)) : std::string(dbc->alias);
+		std::string store_name = def->alias.empty()?
+			pascal_to_underscore(std::string(dbc->name)) : std::string(dbc->alias);
 		std::stringstream call, func;
 		bool write_func = false;
 		bool double_spaced = false;
@@ -155,7 +156,7 @@ void generate_linker(const types::Definitions& defs, const std::string& output, 
 			bool write_field = false;
 
 			if(auto it = type_map.find(components.first); it == type_map.end()) {
-				auto t = locate_type(*dbc, components.first);
+				auto t = locate_type(*dbc, components.first, logger);
 
 				if(!t) {
 					throw std::runtime_error(
@@ -180,7 +181,7 @@ void generate_linker(const types::Definitions& defs, const std::string& output, 
 				if(k.type == "foreign") {
 					curr_field << (array? "\t" : "") << "\t\t" << "i." << f.name
 						<< (array? "[j]" : "") << " = " << "storage."
-						<< parent_alias(defs, k.parent) << "[i." << f.name << "_id"
+						<< parent_alias(defs, k.parent, logger) << "[i." << f.name << "_id"
 						<< (array? "[j]" : "") << "];" << '\n';
 					write_func = true;
 					write_field = true;
@@ -210,15 +211,18 @@ void generate_linker(const types::Definitions& defs, const std::string& output, 
 
 	std::string replace_pattern("$1" + functions.str() + "$2" + calls.str() + "$3");
 	std::string out = std::regex_replace(buffer.str(), pattern, replace_pattern);
-	save_output(output, "Linker.cpp", out);
+	save_output(output, "Linker.cpp", out, logger);
 }
 
-void generate_disk_loader(const types::Definitions& defs, const std::string& output, const std::string& path) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
-	LOG_INFO_GLOB << "Generating disk loader..." << LOG_ASYNC;
+void generate_disk_loader(const types::Definitions& defs,
+                           const std::string& output,
+                           const std::string& path,
+                           log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
+	LOG_INFO(logger, "Generating disk loader...");
 
 	std::regex pattern(R"(([^]+)<%TEMPLATE_DISK_LOAD_FUNCTIONS%>([^]+)<%TEMPLATE_DISK_LOAD_MAP_INSERTION%>([^]+)<%TEMPLATE_DISK_LOAD_FUNCTION_CALLS%>([^]+))");
-	std::stringstream buffer(read_template(path, "DiskLoader.cpp_"));
+	std::stringstream buffer(read_template(path, "DiskLoader.cpp_", logger));
 	std::stringstream functions, insertions, calls;
 
 	for(const auto& def : defs) {
@@ -318,7 +322,7 @@ void generate_disk_loader(const types::Definitions& defs, const std::string& out
 			StructFieldEnum enumerator;
 
 			if(!type_map.contains(components.first)) { // user-defined type handling
-				auto t = locate_type(dbc, type);
+				auto t = locate_type(dbc, type, logger);
 
 				if(!t) {
 					throw std::runtime_error(
@@ -419,19 +423,19 @@ void generate_disk_loader(const types::Definitions& defs, const std::string& out
 
 	std::string replace_pattern("$1" + functions.str() + "$2" + insertions.str() + "$3" + calls.str() + "$4");
 	std::string out = std::regex_replace(buffer.str(), pattern, replace_pattern);
-	save_output(output, "DiskLoader.cpp", out);
+	save_output(output, "DiskLoader.cpp", out, logger);
 }
 
-void generate_disk_struct_recursive(const types::Struct& def, std::stringstream& definitions, int indent) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+void generate_disk_struct_recursive(const types::Struct& def, std::stringstream& definitions, int indent, log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
 
 	for(const auto& child : def.children) {
 		switch(child->type) { // no default for compiler warning
 			case types::Type::t_struct:
-				generate_disk_struct(static_cast<types::Struct&>(*child), definitions, indent + 1);
+				generate_disk_struct(static_cast<types::Struct&>(*child), definitions, indent + 1, logger);
 				break;
 			case types::Type::t_enum:
-				generate_disk_enum(static_cast<types::Enum&>(*child), definitions, indent + 1);
+				generate_disk_enum(static_cast<types::Enum&>(*child), definitions, indent + 1, logger);
 				break;
 			default:
 				throw std::runtime_error("Unhandled type!");
@@ -439,14 +443,13 @@ void generate_disk_struct_recursive(const types::Struct& def, std::stringstream&
 	}
 }
 
-void generate_disk_struct(const types::Struct& def, std::stringstream& definitions, int indent) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+void generate_disk_struct(const types::Struct& def, std::stringstream& definitions, int indent, log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
 
 	std::string tab("\t", indent);
-
 	definitions << tab << "struct " << def.name << " {" << '\n';
 
-	generate_disk_struct_recursive(def, definitions, indent);
+	generate_disk_struct_recursive(def, definitions, indent, logger);
 
 	for(const auto& f : def.fields) {
 		auto components = extract_components(f.underlying_type);
@@ -471,43 +474,42 @@ void generate_disk_struct(const types::Struct& def, std::stringstream& definitio
 	definitions << tab << "};" << '\n' << '\n';
 }
 
-void generate_disk_enum(const types::Enum& def, std::stringstream& definitions, int indent) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+void generate_disk_enum(const types::Enum& def, std::stringstream& definitions, int indent, log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
 	std::string tab("\t", indent);
 	definitions << tab << "using " << def.name << " = " << def.underlying_type << ";" << "\n";
 }
 
-void generate_disk_defs(const types::Definitions& defs, const std::string& output, const std::string& path) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+void generate_disk_defs(const types::Definitions& defs, const std::string& output, const std::string& path, log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
 
 	std::regex pattern(R"(([^]+)<%TEMPLATE_DBC_DEFINITIONS%>([^]+))");
-	std::stringstream buffer(read_template(path, "DiskDefs.h_"));
+	std::stringstream buffer(read_template(path, "DiskDefs.h_", logger));
 	std::stringstream definitions;
 
 	for(const auto& def : defs) {
 		if(def->type == types::Type::t_struct) {
-			generate_disk_struct(static_cast<types::Struct&>(*def), definitions, 0);
+			generate_disk_struct(static_cast<types::Struct&>(*def), definitions, 0, logger);
 		} else if(def->type == types::Type::t_enum) {
 			const auto& enum_def = static_cast<types::Enum&>(*def);
-			generate_disk_enum(enum_def, definitions, 0);
+			generate_disk_enum(enum_def, definitions, 0, logger);
 		}
 	}
 
 	std::string replace_pattern("$1" + definitions.str() + "$2");
 	std::string out = std::regex_replace(buffer.str(), pattern, replace_pattern);
-	save_output(output, "DiskDefs.h", out);
+	save_output(output, "DiskDefs.h", out, logger);
 }
 
-bool is_enum(const std::string& type) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+bool is_enum(const std::string& type, log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
 	return type.find("enum") != std::string::npos;
 }
 
-void generate_memory_enum(const types::Enum& def, std::stringstream& definitions, int indent) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+void generate_memory_enum(const types::Enum& def, std::stringstream& definitions, int indent, log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
 
 	std::string tab("\t", indent);
-
 	definitions << tab << "enum class " << def.name << " : " << type_map.at(def.underlying_type).first << " {";
 
 	if(!def.comment.empty()) {
@@ -529,16 +531,19 @@ void generate_memory_enum(const types::Enum& def, std::stringstream& definitions
 	definitions << tab << "};" << '\n' << '\n';
 }
 
-void generate_memory_struct_recursive(const types::Struct& def, std::stringstream& definitions, int indent) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+void generate_memory_struct_recursive(const types::Struct& def,
+                                      std::stringstream& definitions,
+                                      int indent,
+                                      log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
 
 	for(const auto& child : def.children) {
 		switch(child->type) { // no default for compiler warning
 			case types::Type::t_struct:
-				generate_memory_struct(static_cast<types::Struct&>(*child), definitions, indent + 1);
+				generate_memory_struct(static_cast<types::Struct&>(*child), definitions, indent + 1, logger);
 				break;
 			case types::Type::t_enum:
-				generate_memory_enum(static_cast<types::Enum&>(*child), definitions, indent + 1);
+				generate_memory_enum(static_cast<types::Enum&>(*child), definitions, indent + 1, logger);
 				break;
 			default:
 				throw std::runtime_error("Unhandled type!");
@@ -546,8 +551,8 @@ void generate_memory_struct_recursive(const types::Struct& def, std::stringstrea
 	}
 }
 
-void generate_memory_struct(const types::Struct& def, std::stringstream& definitions, int indent) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+void generate_memory_struct(const types::Struct& def, std::stringstream& definitions, int indent, log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
 
 	std::string tab("\t", indent);
 
@@ -559,7 +564,7 @@ void generate_memory_struct(const types::Struct& def, std::stringstream& definit
 
 	definitions << '\n';
 
-	generate_memory_struct_recursive(def, definitions, indent);
+	generate_memory_struct_recursive(def, definitions, indent, logger);
 
 	for(const auto& f : def.fields) {
 		auto components = extract_components(f.underlying_type);
@@ -607,35 +612,41 @@ void generate_memory_struct(const types::Struct& def, std::stringstream& definit
 	definitions << tab << "};" << '\n' << '\n';
 }
 
-void generate_memory_defs(const types::Definitions& defs, const std::string& output, const std::string& path) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+void generate_memory_defs(const types::Definitions& defs,
+                          const std::string& output,
+                          const std::string& path,
+                          log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
 
 	std::regex pattern(R"(([^]+)<%TEMPLATE_MEMORY_FORWARD_DECL%>([^]+)<%TEMPLATE_MEMORY_DEFINITIONS%>([^]+))");
 
-	std::stringstream buffer(read_template(path, "MemoryDefs.h_"));
+	std::stringstream buffer(read_template(path, "MemoryDefs.h_", logger));
 	std::stringstream forward_decls, definitions;
 
 	for(const auto& def : defs) {
 		if(def->type == types::Type::t_struct) {
 			forward_decls << "struct " << def->name << ";" << '\n';
-			generate_memory_struct(static_cast<types::Struct&>(*def), definitions, 0);
+			generate_memory_struct(static_cast<types::Struct&>(*def), definitions, 0, logger);
 		} else if(def->type == types::Type::t_enum) {
 			const auto& enum_def = static_cast<types::Enum&>(*def);
 			forward_decls << "enum class " << enum_def.name << " : " << enum_def.underlying_type << ";" << '\n';
-			generate_memory_enum(enum_def, definitions, 0);
+			generate_memory_enum(enum_def, definitions, 0, logger);
 		}
 	}
 
 	std::string replace_pattern("$1" + forward_decls.str() + "$2" + definitions.str() + "$3");
 	std::string out = std::regex_replace(buffer.str(), pattern, replace_pattern);
-	save_output(output, "MemoryDefs.h", out);
+	save_output(output, "MemoryDefs.h", out, logger);
 }
 
-void generate_storage(const types::Definitions& defs, const std::string& output, const std::string& path) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+void generate_storage(const types::Definitions& defs,
+                      const std::string& output,
+                      const std::string& path,
+                      log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
 	std::regex pattern(R"(([^]+)<%TEMPLATE_DBC_MAPS%>)");
 
-	std::stringstream buffer(read_template(path, "Storage.h_"));
+	std::stringstream buffer(read_template(path, "Storage.h_", logger));
 	std::stringstream declarations;
 
 	for(const auto& def : defs) {
@@ -665,23 +676,23 @@ void generate_storage(const types::Definitions& defs, const std::string& output,
 
 	std::string replace_pattern("$1" + declarations.str() + "$2");
 	std::string out = std::regex_replace(buffer.str(), pattern, replace_pattern);
-	save_output(output, "Storage.h", out);
+	save_output(output, "Storage.h", out, logger);
 }
 
 void generate_common(const types::Definitions& defs, const std::string& output,
-                     const std::string& template_path) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
-	LOG_INFO_GLOB << "Generating common files..." << LOG_ASYNC;
-	generate_storage(defs, output, template_path);
-	generate_memory_defs(defs, output, template_path);
-	generate_disk_defs(defs, output, template_path);
-	generate_linker(defs, output, template_path);
+                     const std::string& template_path, log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
+	LOG_INFO(logger, "Generating common files...");
+	generate_storage(defs, output, template_path, logger);
+	generate_memory_defs(defs, output, template_path, logger);
+	generate_disk_defs(defs, output, template_path, logger);
+	generate_linker(defs, output, template_path, logger);
 }
 
 void generate_disk_source(const types::Definitions& defs, const std::string& output,
-                          const std::string& template_path) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
-	generate_disk_loader(defs, output, template_path);
+                          const std::string& template_path, log::Logger& logger) {
+	LOG_TRACE(logger, log_func);
+	generate_disk_loader(defs, output, template_path, logger);
 }
 
 } // dbc, ember

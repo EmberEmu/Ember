@@ -12,6 +12,7 @@
 #include "Types.h"
 #include "TypeUtils.h"
 #include "TreeNode.h"
+#include <logger/LoggerFwd.h>
 #include <algorithm>
 #include <optional>
 #include <string>
@@ -38,6 +39,7 @@ private:
 	const types::Definitions* definitions_;
 	std::vector<std::string> names_;
 	Options options_;
+	log::Logger& logger_;
 
 	void validate_definition(const types::Base* def);
 	void check_multiple_definitions(const types::Base* def);
@@ -66,9 +68,10 @@ private:
 	static void print_type_tree(const TreeNode<std::string>* types, std::size_t depth = 0);
 
 public:
-	Validator()
+	Validator(log::Logger& logger)
 		: definitions_(nullptr)
-		, options_{}{};
+		, options_{}
+		, logger_(logger) {};
 
 	void validate(const types::Definitions& definitions_, Options options = val_default);
 };

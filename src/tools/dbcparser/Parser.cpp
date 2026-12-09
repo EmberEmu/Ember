@@ -17,6 +17,9 @@ namespace rxml = rapidxml;
 
 namespace ember::dbc {
 
+Parser::Parser(log::Logger& logger)
+	: logger_(logger) {}
+
 template<typename T>
 const std::string_view Parser::value_string_view(const T* node) const {
 	return { node->value(), node->value_size()};
@@ -28,7 +31,7 @@ const std::string_view Parser::name_string_view(const T* node) const {
 }
 
 types::Key Parser::parse_field_key(rxml::xml_node<>* property) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	types::Key key;
 	auto attr = property->first_attribute("ignore-type-mismatch");
@@ -59,7 +62,7 @@ types::Key Parser::parse_field_key(rxml::xml_node<>* property) {
 
 void Parser::parse_enum_options(std::vector<std::pair<std::string_view, std::string_view>>& key,
                                 rxml::xml_node<>* property) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	for(rxml::xml_node<>* node = property->first_node(); node; node = node->next_sibling()) {
 		std::pair<std::string_view, std::string_view> kv;
@@ -83,7 +86,7 @@ void Parser::parse_enum_options(std::vector<std::pair<std::string_view, std::str
 }
 
 void Parser::parse_enum_node(types::Enum& type, UniqueCheck& check, rxml::xml_node<>* node) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	if(std::strncmp(node->name(), "name", node->name_size()) == 0) {
 		assign_unique(type.name, check.name, node);
@@ -108,7 +111,7 @@ void Parser::parse_enum_node(types::Enum& type, UniqueCheck& check, rxml::xml_no
 }
 
 void Parser::parse_struct_node(types::Struct& type, UniqueCheck& check, rxml::xml_node<>* node) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	if(std::strncmp(node->name(), "name", node->name_size()) == 0) {
 		assign_unique(type.name, check.name, node);
@@ -128,7 +131,7 @@ void Parser::parse_struct_node(types::Struct& type, UniqueCheck& check, rxml::xm
 }
 
 void Parser::assign_unique(std::string_view& type, bool& exists, const rxml::xml_node<>* node) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	if(exists) {
 		throw exception(std::format("Multiple definitions of: {}", name_string_view(node)));
@@ -140,7 +143,7 @@ void Parser::assign_unique(std::string_view& type, bool& exists, const rxml::xml
 
 void Parser::parse_field_node(types::Field& field, UniqueCheck& check, 
                               rxml::xml_node<>* node) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	if(std::strncmp(node->name(), "name", node->name_size()) == 0) {
 		assign_unique(field.name, check.name, node);
@@ -157,7 +160,7 @@ void Parser::parse_field_node(types::Field& field, UniqueCheck& check,
 }
 
 types::Field Parser::parse_field(rxml::xml_node<>* root, types::Base* parent) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	types::Field field;
 	field.parent = parent;
@@ -181,7 +184,7 @@ types::Field Parser::parse_field(rxml::xml_node<>* root, types::Base* parent) {
 }
 
 types::Enum Parser::parse_enum(rxml::xml_node<>* root, types::Base* parent) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	types::Enum parsed;
 	parsed.parent = parent;
@@ -206,7 +209,7 @@ types::Enum Parser::parse_enum(rxml::xml_node<>* root, types::Base* parent) {
 }
 
 std::unique_ptr<types::Struct> Parser::parse_struct(rxml::xml_node<>* root, bool dbc, int depth, types::Base* parent) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	if(depth > MAX_PARSE_DEPTH) {
 		throw exception("Struct nesting is too deep");
@@ -244,7 +247,7 @@ std::unique_ptr<types::Struct> Parser::parse_struct(rxml::xml_node<>* root, bool
 }
 
 types::Definitions Parser::parse_doc_root(rxml::xml_node<>* parent) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	types::Definitions definition;
 
@@ -266,7 +269,7 @@ types::Definitions Parser::parse_doc_root(rxml::xml_node<>* parent) {
 }
 
 types::Definitions Parser::parse(std::string& document) {
-	LOG_TRACE_GLOB << log_func << LOG_ASYNC;
+	LOG_TRACE(logger_, log_func);
 
 	rxml::xml_document<> doc;
 	doc.parse<rapidxml::parse_fastest>(document.data());
