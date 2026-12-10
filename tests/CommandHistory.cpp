@@ -7,11 +7,11 @@
  */
 
 #include <logger/detail/CommandHistory.h>
+#include <gtest/gtest.h>
 #include <algorithm>
 #include <array>
 #include <string_view>
 #include <ranges>
-#include <gtest/gtest.h>
 
 using namespace ember;
 using namespace ember::log::detail;
@@ -101,6 +101,15 @@ TEST(CommandHistory, Scroll) {
 TEST(CommandHistory, ScrollDownEmpty) {
 	CommandHistory history;
 	ASSERT_FALSE(history.scroll(down));
+}
+
+TEST(CommandHistory, ScrollingReset) {
+	CommandHistory history;
+	history.insert("command");
+	history.scroll(up);
+	ASSERT_TRUE(history.scrolling());
+	history.scroll(down);
+	ASSERT_FALSE(history.scrolling());
 }
 
 TEST(CommandHistory, Iteration) {
