@@ -19,6 +19,8 @@
 #include <logger/posix/themes/Sahara.h>
 #include <logger/posix/themes/Smoky.h>
 #include <logger/posix/themes/Frost.h>
+#include <logger/posix/themes/Amber.h>
+#include <logger/posix/themes/Verdant.h>
 #include <array>
 #include <span>
 #include <stdexcept>
@@ -36,7 +38,9 @@ inline constexpr std::array builtins {
 	themes::Sahara,
 	themes::Regalia,
 	themes::Midnight,
-	themes::Frost
+	themes::Frost,
+	themes::Amber,
+	themes::Verdant
 };
 
 constexpr inline const ThemeView* locate_builtin(std::string_view name) {
