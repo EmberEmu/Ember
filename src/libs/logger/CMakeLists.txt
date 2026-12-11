@@ -16,6 +16,8 @@ set(builtin_themes
     include/logger/posix/themes/Regalia.h
     include/logger/posix/themes/Midnight.h
     include/logger/posix/themes/Frost.h
+    include/logger/posix/themes/Amber.h
+    include/logger/posix/themes/Verdant.h
 )
 
 add_library(${LIBRARY_NAME} STATIC
