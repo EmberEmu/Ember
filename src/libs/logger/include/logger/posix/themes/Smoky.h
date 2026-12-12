@@ -51,6 +51,7 @@ inline constexpr ThemeView Smoky {
 
 	.bg         = "\033[48;2;33;28;25m",
 	.timestamp  = "\033[38;2;136;121;107m",
+	.cursor     = "\033]12;#E6B566\007",
 	.reset      = "\033[39;22m"
 };
 

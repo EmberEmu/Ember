@@ -82,6 +82,8 @@ class CommandSink final : public log::CommandSink {
 	void delete_character(bool after, const KeyEvent& event);
 	void cursor_reposition(CursorPosition position);
 	void update_suggestion();
+	void apply_theme();
+	void reset_theme();
 
 	void read_console_input(std::stop_token stop);
 	void dispatch_command();

@@ -51,6 +51,7 @@ inline constexpr ThemeView Amber {
 
 	.bg        = "\033[48;2;38;16;5m",
 	.timestamp = "\033[38;2;190;85;0m",
+	.cursor    = "\033]12;#FFAA32\007",
 	.reset     = "\033[39;22m"
 };
 

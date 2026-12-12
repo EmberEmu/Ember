@@ -51,6 +51,7 @@ inline constexpr ThemeView Daybreak {
 
 	.bg         = "\033[48;2;48;59;56m",
 	.timestamp  = "\033[38;2;133;150;140m",
+	.cursor     = "\033]12;#9AD0B0\007",
 	.reset      = "\033[39;22m"
 };
 

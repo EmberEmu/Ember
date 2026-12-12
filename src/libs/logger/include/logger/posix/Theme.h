@@ -60,6 +60,7 @@ public:
 	// misc styling
 	string_type bg;
 	string_type timestamp;
+	string_type cursor;
 	string_type reset;
 
 	template<typename other_string_type>

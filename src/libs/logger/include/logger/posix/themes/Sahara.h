@@ -51,6 +51,7 @@ inline constexpr ThemeView Sahara {
 
 	.bg         = "\033[48;2;23;19;33m",
 	.timestamp  = "\033[38;2;119;114;143m",
+	.cursor     = "\033]12;#D9B66F\007",
 	.reset      = "\033[39;22m"
 };
 

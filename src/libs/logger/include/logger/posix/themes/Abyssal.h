@@ -51,6 +51,7 @@ inline constexpr ThemeView Abyssal {
 
 	.bg        = "\033[48;2;11;20;24m",
 	.timestamp = "\033[38;2;96;119;130m",
+	.cursor    = "\033]12;#0263E6\007",
 	.reset     = "\033[39;22m"
 };
 

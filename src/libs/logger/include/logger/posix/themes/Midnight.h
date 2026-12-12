@@ -51,6 +51,7 @@ inline constexpr ThemeView Midnight {
 
 	.bg        = "\033[48;2;3;5;9m",
 	.timestamp = "\033[38;2;53;64;87m",
+	.cursor    = "\033]12;#89D5CA\007",
 	.reset     = "\033[39;22m"
 };
 

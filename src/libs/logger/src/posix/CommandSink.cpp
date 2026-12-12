@@ -22,8 +22,9 @@
 
 namespace ember::log::posix {
 
-constexpr std::string_view ansi_reset = "\x1b[0m"; // clears all attributes
-constexpr std::string_view ansi_erase = "\033[K";  // erase to end of line
+constexpr std::string_view ansi_reset   = "\x1b[0m"; // clears all attributes
+constexpr std::string_view ansi_erase   = "\033[K";  // erase to end of line
+constexpr std::string_view cursor_reset = "\033]112\007";
 
 CommandSink::CommandSink(CommandSinkOptions config)
 	: log::CommandSink(std::string(sink_name), config.severity, config.filter)
@@ -38,6 +39,8 @@ CommandSink::CommandSink(CommandSinkOptions config)
 	const auto [rows, _] = terminal_.get_size();
 	terminal_.set_log_region(rows);
 
+	apply_theme();
+
 	input_reader_ = std::jthread([this](auto stop_token) {
 		redraw_prompt();
 		read_console_input(stop_token);
@@ -50,13 +53,14 @@ CommandSink::~CommandSink() {
 	if(input_reader_.joinable()) {
 		input_reader_.join();
 	}
+
+	reset_theme();
 }
 
 void CommandSink::stop() {
 	input_reader_.request_stop();
 	terminal_.wake();
 }
-
 void CommandSink::batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records) {
 	if(!config_.colours) [[unlikely]] {
 		do_batch_write(records);
@@ -692,10 +696,24 @@ bool CommandSink::invoke(const std::string_view command) {
 void CommandSink::set_theme(Theme theme) {
 	std::lock_guard guard(console_lock_);
 	config_.theme = std::move(theme);
+	apply_theme();
+}
 
-	if(config_.colours && !config_.no_background) {
+void CommandSink::apply_theme() {
+	if(!config_.colours) {
+		return;
+	}
+
+	write_buffer(config_.theme.cursor);
+
+	if(!config_.no_background) {
 		terminal_.write(config_.theme.bg);
 	}
+}
+
+void CommandSink::reset_theme() {
+	write_buffer(ansi_reset);
+	write_buffer(cursor_reset);
 }
 
 } // posix, log, ember

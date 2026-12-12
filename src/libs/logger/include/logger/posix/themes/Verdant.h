@@ -51,6 +51,7 @@ inline constexpr ThemeView Verdant {
 
 	.bg        = "\033[48;2;6;26;11m",
 	.timestamp = "\033[38;2;30;160;60m",
+	.cursor    = "\033]12;#55FF70\007",
 	.reset     = "\033[39;22m"
 };
 

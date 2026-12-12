@@ -51,6 +51,7 @@ inline constexpr ThemeView Frost {
 
     .bg         = "\033[48;2;8;15;32m",
     .timestamp  = "\033[38;2;82;107;143m",
+	.cursor     = "\033]12;#00F5FF\007",
     .reset      = "\033[39;22m"
 };
 

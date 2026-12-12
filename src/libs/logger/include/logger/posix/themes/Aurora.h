@@ -51,6 +51,7 @@ inline constexpr ThemeView Aurora {
 
 	.bg         = "\033[48;2;23;27;43m",
 	.timestamp  = "\033[38;2;100;113;138m",
+	.cursor     = "\033]12;#5DE4C7\007",
 	.reset      = "\033[39;22m"
 };
 

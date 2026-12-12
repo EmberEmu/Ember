@@ -51,6 +51,7 @@ inline constexpr ThemeView Regalia {
 
 	.bg         = "\033[48;2;16;9;31m",
 	.timestamp  = "\033[38;2;129;116;156m",
+	.cursor     = "\033]12;#FFD700\007",
 	.reset      = "\033[39;22m"
 };
 
