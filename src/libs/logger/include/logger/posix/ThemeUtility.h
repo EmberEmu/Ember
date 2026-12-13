@@ -27,7 +27,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
 	ThemeStorage,
 	name, desc, prefix, tag, text,
 	prompt, input, suggestion,
-	bg, timestamp, reset
+	bg, timestamp, cursor, reset
 )
 
 inline Theme load_theme(const std::filesystem::path& path) {
