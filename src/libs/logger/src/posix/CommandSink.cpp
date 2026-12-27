@@ -379,9 +379,11 @@ void CommandSink::history_scroll(detail::CommandHistory::ScrollDirection dir) {
 		return;
 	}
 
-	std::lock_guard guard(console_lock_);
-	command_ = *line;
-	cursor_pos_ = command_.size();
+	{
+		std::lock_guard guard(console_lock_);
+		command_ = *line;
+		cursor_pos_ = command_.size();
+	}
 
 	update_completion_hint();
 	redraw_prompt(false);
