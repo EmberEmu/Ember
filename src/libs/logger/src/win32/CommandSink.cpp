@@ -100,13 +100,7 @@ void CommandSink::do_batch_write(const std::span<std::tuple<RecordDetail, std::s
 	out_buf_.reserve(size + (10 * records.size()));
 
 	[[indeterminate]] std::array<char, timestamp_buf_size> ts_buffer;
-	std::size_t ts_size = 0;
-
-	if(config_.timestamp) {
-		ts_size = generate_timestamp(ts_buffer);
-	}
-
-	const std::string_view timestamp(ts_buffer.data(), ts_size);
+	const auto timestamp = generate_timestamp(ts_buffer);
 
 	for(auto&& [detail, prefix, data] : records) {
 		if(severity() > detail.severity || (filter() & detail.type)) {
@@ -159,13 +153,7 @@ void CommandSink::write(Severity severity, Filter type, std::string_view prefix,
 	}
 
 	[[indeterminate]] std::array<char, timestamp_buf_size> ts_buffer;
-	std::size_t ts_size = 0;
-
-	if(config_.timestamp) {
-		ts_size = generate_timestamp(ts_buffer);
-	}
-
-	const std::string_view timestamp(ts_buffer.data(), ts_size);
+	const auto timestamp = generate_timestamp(ts_buffer);
 	const std::string_view sevsv = severity_string(severity);
 	const auto pad_sz = calculate_prefix_padding(prefix, prefix_pad_);
 
@@ -249,9 +237,13 @@ std::string_view CommandSink::suggestion_substring() {
 	}
 }
 
-std::size_t CommandSink::generate_timestamp(std::span<char> buffer) {
-	const auto curr_time = current_time();
-	const auto size = put_time(curr_time, config_.timestamp_fmt, buffer);
+std::string_view CommandSink::generate_timestamp(std::span<char> buffer) {
+	if(!config_.timestamp) {
+		return {};
+	}
+
+	const auto curr_time = detail::current_time();
+	const auto size = detail::put_time(curr_time, config_.timestamp_fmt, buffer);
 
 	if(!size) [[unlikely]] {
 		throw std::runtime_error("timestamp formatting failed");
@@ -262,7 +254,7 @@ std::size_t CommandSink::generate_timestamp(std::span<char> buffer) {
 	}
 
 	buffer[size] = ' '; // add a trailing space
-	return size + 1;    // we don't need the null terminator
+	return { buffer.data(), size + 1 }; // we don't need the null terminator
 }
 
 void CommandSink::redraw_prompt(bool update_cursor) {

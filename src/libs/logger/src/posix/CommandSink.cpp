@@ -61,6 +61,7 @@ void CommandSink::stop() {
 	input_reader_.request_stop();
 	terminal_.wake();
 }
+
 void CommandSink::batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records) {
 	if(!config_.colours) [[unlikely]] {
 		do_batch_write(records);
@@ -87,13 +88,7 @@ void CommandSink::do_batch_write(const std::span<std::tuple<RecordDetail, std::s
 	}
 
 	[[indeterminate]] std::array<char, timestamp_buf_size> ts_buffer;
-	std::size_t ts_size = 0;
-
-	if(config_.timestamp) {
-		ts_size = generate_timestamp(ts_buffer);
-	}
-
-	const std::string_view timestamp(ts_buffer.data(), ts_size);
+	const auto timestamp = generate_timestamp(ts_buffer);
 
 	std::lock_guard guard(console_lock_);
 	out_buf_.reserve(size + (10 * records.size()));
@@ -149,13 +144,7 @@ void CommandSink::write(Severity severity, Filter type,	std::string_view prefix,
 	}
 
 	[[indeterminate]] std::array<char, timestamp_buf_size> ts_buffer;
-	std::size_t ts_size = 0;
-
-	if(config_.timestamp) {
-		ts_size = generate_timestamp(ts_buffer);
-	}
-
-	const std::string_view timestamp(ts_buffer.data(), ts_size);
+	const auto timestamp = generate_timestamp(ts_buffer);
 	const std::string_view sevsv = severity_string(severity);
 	const auto pad_sz = detail::calculate_prefix_padding(prefix, prefix_pad_);
 
@@ -267,7 +256,11 @@ void CommandSink::write(Severity severity, Filter type,	std::string_view prefix,
 	}
 }
 
-std::size_t CommandSink::generate_timestamp(std::span<char> buffer) {
+std::string_view CommandSink::generate_timestamp(std::span<char> buffer) {
+	if(!config_.timestamp) {
+		return {};
+	}
+
 	const auto curr_time = detail::current_time();
 	const auto size = detail::put_time(curr_time, config_.timestamp_fmt, buffer);
 
@@ -280,7 +273,7 @@ std::size_t CommandSink::generate_timestamp(std::span<char> buffer) {
 	}
 
 	buffer[size] = ' '; // add a trailing space
-	return size + 1;    // we don't need the null terminator
+	return { buffer.data(), size + 1 }; // we don't need the null terminator
 }
 
 void CommandSink::clear_line() {

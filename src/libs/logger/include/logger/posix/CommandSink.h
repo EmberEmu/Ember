@@ -71,7 +71,7 @@ class CommandSink final : public log::CommandSink {
 	std::string_view suggestion_substring();
 
 	void print_command_table(std::span<const commands::Suggestions::Record> matches);
-	std::size_t generate_timestamp(std::span<char> buffer);
+	std::string_view generate_timestamp(std::span<char> buffer);
 
 	void clear_line();
 	void redraw_prompt();
