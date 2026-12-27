@@ -13,7 +13,6 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <boost/algorithm/string.hpp>
-#include <boost/container/small_vector.hpp>
 #include <bprinter/table_printer.h>
 #include <gsl/narrow>
 #include <Windows.h>
@@ -22,7 +21,6 @@
 #include <format>
 #include <iterator>
 #include <ostream>
-#include <string_view>
 #include <cassert>
 #include <cstdio>
 #include <cstring>
