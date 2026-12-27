@@ -388,30 +388,32 @@ void CommandSink::history_scroll(detail::CommandHistory::ScrollDirection dir) {
 }
 
 void CommandSink::delete_character(bool after, const KeyEvent& event) {
-	std::lock_guard guard(console_lock_);
+	{
+		std::lock_guard guard(console_lock_);
 
-	if(after) {
-		if(cursor_pos_ < command_.size()) {
-			command_.erase(cursor_pos_, 1);
-		}
-	} else if(cursor_pos_ > 0) {
-		if(has_modifier(event.modifier, KeyModifier::alt)) {
-			const auto pos = command_.find_last_of(' ', cursor_pos_ - 1);
-
-			if(pos != std::string::npos) {
-				command_.erase(pos, cursor_pos_ - pos);
-				cursor_pos_ = pos;
-			} else {
-				command_.erase(0, cursor_pos_);
-				cursor_pos_ = 0;
+		if(after) {
+			if(cursor_pos_ < command_.size()) {
+				command_.erase(cursor_pos_, 1);
 			}
-		} else {
-			command_.erase(--cursor_pos_, 1);
+		} else if(cursor_pos_ > 0) {
+			if(has_modifier(event.modifier, KeyModifier::alt)) {
+				const auto pos = command_.find_last_of(' ', cursor_pos_ - 1);
+
+				if(pos != std::string::npos) {
+					command_.erase(pos, cursor_pos_ - pos);
+					cursor_pos_ = pos;
+				} else {
+					command_.erase(0, cursor_pos_);
+					cursor_pos_ = 0;
+				}
+			} else {
+				command_.erase(--cursor_pos_, 1);
+			}
 		}
 	}
 
 	update_completion_hint();
-	redraw_prompt(false);
+	redraw_prompt(true);
 }
 
 void CommandSink::buffer_scroll(CursorDirection dir, const KeyEvent& event) {
