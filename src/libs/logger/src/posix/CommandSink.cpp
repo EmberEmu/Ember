@@ -386,7 +386,7 @@ void CommandSink::history_scroll(detail::CommandHistory::ScrollDirection dir) {
 	}
 
 	update_completion_hint();
-	redraw_prompt(false);
+	redraw_prompt(true);
 }
 
 void CommandSink::delete_character(bool after, const KeyEvent& event) {
