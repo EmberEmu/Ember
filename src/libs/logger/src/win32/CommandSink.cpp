@@ -50,9 +50,9 @@ CommandSink::CommandSink(CommandSinkOptions options)
 		throw std::runtime_error("Unable to initialise command sink, semaphore create failed");
 	}
 
-	input_reader_ = std::jthread([&](std::stop_token stop) {
+	input_reader_ = std::jthread([&](auto stop_token) {
 		redraw_prompt();
-		read_console_input(stop);
+		read_console_input(stop_token);
 	});
 }
 
@@ -485,14 +485,14 @@ void CommandSink::insert_character(char ch) {
 	SetConsoleCursorPosition(handle, info.dwCursorPosition);
 }
 
-void CommandSink::read_console_input(const std::stop_token stop) {
+void CommandSink::read_console_input(const std::stop_token token) {
 	auto handle = GetStdHandle(STD_INPUT_HANDLE);
 
 	std::array handles {
 		handle, semaphore_
 	};
 
-	while(!stop.stop_requested()) {
+	while(!token.stop_requested()) {
 		const auto result = WaitForMultipleObjects(handles.size(), handles.data(), false, INFINITE);
 		const auto wait_obj_idx = result - WAIT_OBJECT_0;
 

@@ -74,7 +74,7 @@ class CommandSink final : public log::CommandSink {
 	void delete_character(bool after);
 	void cursor_reposition(CursorPosition position);
 	void update_suggestion();
-	void read_console_input(const std::stop_token stop);
+	void read_console_input(const std::stop_token token);
 	void dispatch_command();
 	void write_buffer(std::span<const char> buffer, bool redraw = true);
 	void do_batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records);

@@ -505,11 +505,11 @@ void CommandSink::insert_character(char ch) {
 	redraw_prompt();
 }
 
-void CommandSink::read_console_input(std::stop_token stop) {
-	while(!stop.stop_requested()) {
+void CommandSink::read_console_input(std::stop_token token) {
+	while(!token.stop_requested()) {
 		const auto event = terminal_.read_key();
 
-		if(stop.stop_requested()) {
+		if(token.stop_requested()) {
 			break;
 		}
 

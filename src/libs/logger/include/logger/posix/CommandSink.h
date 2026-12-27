@@ -85,7 +85,7 @@ class CommandSink final : public log::CommandSink {
 	void apply_theme();
 	void reset_theme();
 
-	void read_console_input(std::stop_token stop);
+	void read_console_input(std::stop_token token);
 	void dispatch_command();
 
 	void write_buffer(std::span<const char> buffer, bool redraw = true);
