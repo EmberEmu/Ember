@@ -44,10 +44,12 @@ CommandSink::CommandSink(CommandSinkOptions options)
 		);
 	}
 
-	semaphore_ = CreateSemaphore(NULL, 0, 1, NULL);
+	semaphore_.reset(CreateSemaphore(NULL, 0, 1, NULL));
 
 	if(!semaphore_) {
-		throw std::runtime_error("Unable to initialise command sink, semaphore create failed");
+		throw std::runtime_error(
+			std::format("Unable to initialise command sink, semaphore create failed (error {})", GetLastError()
+		));
 	}
 
 	input_reader_ = std::jthread([&](auto stop_token) {
@@ -62,13 +64,11 @@ CommandSink::~CommandSink() {
 	if(input_reader_.joinable()) {
 		input_reader_.join();
 	}
-
-	CloseHandle(semaphore_);
 }
 
 void CommandSink::stop() {
 	input_reader_.request_stop();
-	ReleaseSemaphore(semaphore_, 1, NULL);
+	ReleaseSemaphore(semaphore_.get(), 1, NULL);
 }
 
 void CommandSink::batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) {
@@ -489,7 +489,7 @@ void CommandSink::read_console_input(const std::stop_token token) {
 	auto handle = GetStdHandle(STD_INPUT_HANDLE);
 
 	std::array handles {
-		handle, semaphore_
+		handle, semaphore_.get()
 	};
 
 	while(!token.stop_requested()) {
@@ -753,6 +753,10 @@ bool CommandSink::invoke(const std::string_view command) {
 	}
 	
 	return false;
+}
+
+void CommandSink::HandleClose::operator()(void* handle) const noexcept {
+	CloseHandle(handle);
 }
 
 } // win32, log, ember

@@ -39,6 +39,10 @@ class CommandSink final : public log::CommandSink {
 		start, end
 	};
 
+	struct HandleClose {
+		void operator()(void* handle) const noexcept;
+	};
+
 	static constexpr auto sv_reserve = 256u;
 	static constexpr auto reserve_buf_size = 512u;
 	static constexpr auto timestamp_buf_size = 64u;
@@ -59,7 +63,7 @@ class CommandSink final : public log::CommandSink {
 	std::string prefix_pad_;
 	std::jthread input_reader_;
 
-	void* semaphore_;
+	std::unique_ptr<void, HandleClose> semaphore_;
 
 	std::string_view suggestion_substring();
 	boost::container::small_vector<char, sv_reserve> out_buf_;
