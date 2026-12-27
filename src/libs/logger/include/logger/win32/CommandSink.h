@@ -39,10 +39,6 @@ class CommandSink final : public log::CommandSink {
 		start, end
 	};
 
-	using CommandHandler = std::function<void(const std::string_view)>;
-	using Autocomplete = std::function<commands::Suggestions(const std::string&)>;
-	using CompletionHintHandler = std::function<std::string(const std::string_view)>;
-
 	static constexpr auto sv_reserve = 256u;
 	static constexpr auto reserve_buf_size = 512u;
 	static constexpr auto timestamp_buf_size = 64u;
