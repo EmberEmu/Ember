@@ -66,8 +66,6 @@ public:
     TerminalControl& operator=(const TerminalControl&) = delete;
 
 	void write(std::span<const char> text);
-	void move_to(int row, int col);
-	void clear_line();
 	void clear_screen();
 	std::pair<unsigned int, unsigned int> get_size();
 	void set_log_region(int rows);

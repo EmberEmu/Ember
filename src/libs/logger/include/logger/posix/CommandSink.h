@@ -74,7 +74,6 @@ class CommandSink final : public log::CommandSink {
 	void print_command_table(std::span<const commands::Suggestions::Record> matches);
 	std::string_view generate_timestamp(std::span<char> buffer);
 
-	void clear_line();
 	void redraw_prompt(bool lock_console);
 	void append_prompt();
 	void append_style(std::string_view style);
@@ -88,14 +87,16 @@ class CommandSink final : public log::CommandSink {
 	void apply_theme();
 	void reset_theme();
 	bool should_log(Severity severity, Filter type) const;
+	void begin_log();
+	void begin_update();
+	void end_update();
 
 	void read_console_input(std::stop_token token);
 	void dispatch_command();
 
-	void write_buffer(std::span<const char> buffer, bool redraw = true);
+	void write_buffer(std::span<const char> buffer, std::string_view style = {});
 	void buffer_record(Severity severity, std::string_view prefix, std::string_view record, std::string_view timestamp);
 	void append(std::string_view fragment);
-	void write_output();
 
 	void autocomplete();
 

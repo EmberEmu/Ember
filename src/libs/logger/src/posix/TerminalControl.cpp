@@ -211,15 +211,6 @@ void TerminalControl::write(std::span<const char> text) {
 
 #endif
 
-void TerminalControl::move_to(int row, int col) {
-	write("\x1b[" + std::to_string(std::max(1, row)) + ";" +
-		  std::to_string(std::max(1, col)) + "H");
-}
-
-void TerminalControl::clear_line() {
-	write("\x1b[2K");
-}
-
 void TerminalControl::clear_screen() {
 	write("\x1b[2J\x1b[H");
 }
