@@ -97,10 +97,10 @@ void CommandSink::batch_write(std::span<const std::tuple<RecordDetail, std::stri
 	}
 
 	append_prompt();
-	write_output(false);
+	write_output();
 }
 
-void CommandSink::write(Severity severity, Filter type,	std::string_view prefix, std::string_view record, bool flush) {
+void CommandSink::write(Severity severity, Filter type,	std::string_view prefix, std::string_view record, bool /*flush*/) {
 	if(!should_log(severity, type)) {
 		return;
 	}
@@ -111,10 +111,10 @@ void CommandSink::write(Severity severity, Filter type,	std::string_view prefix,
 	std::lock_guard guard(console_lock_);
 	buffer_record(severity, prefix, record, timestamp);
 	append_prompt();
-	write_output(flush);
+	write_output();
 }
 
-void CommandSink::write_output(bool flush) {
+void CommandSink::write_output() {
 	terminal_.write(sync_begin);
 	write_buffer(out_buf_, false);
 	terminal_.write(sync_end);
@@ -123,12 +123,6 @@ void CommandSink::write_output(bool flush) {
 
 	if(out_buf_.capacity() > max_buf_size) [[unlikely]] {
 		out_buf_.shrink_to_fit();
-	}
-
-	if(flush) {
-		if(std::fflush(stdout) != 0) {
-			throw exception("Unable to flush log record to console");
-		}
 	}
 }
 

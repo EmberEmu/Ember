@@ -95,7 +95,7 @@ class CommandSink final : public log::CommandSink {
 	void write_buffer(std::span<const char> buffer, bool redraw = true);
 	void buffer_record(Severity severity, std::string_view prefix, std::string_view record, std::string_view timestamp);
 	void append(std::string_view fragment);
-	void write_output(bool flush);
+	void write_output();
 
 	void autocomplete();
 
