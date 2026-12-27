@@ -105,7 +105,6 @@ public:
 	void write(Severity severity, Filter type, std::string_view prefix, std::string_view record, bool flush) override;
 	void batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) override;
 
-	// void prefix_width(unsigned int width) { prefix_pad_ = std::string(width, ' '); } - todo
 	void set_theme(Theme theme);
 
 	void register_handler(CommandHandler handler) override;
