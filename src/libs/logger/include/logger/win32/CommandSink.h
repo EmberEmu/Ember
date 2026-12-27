@@ -50,22 +50,22 @@ class CommandSink final : public log::CommandSink {
 
 	CommandSinkOptions config_;
 
-	CommandHandler handler_;
-	Autocomplete autocomplete_;
-	CompletionHintHandler suggestion_;
+	CommandFn handler_fn_;
+	AutocompleteFn autocomplete_fn_;
+	CompletionHintFn completion_hint_fn_;
 	detail::CommandHistory cmd_history_;
 	std::unique_ptr<detail::CommandHistoryStore> cmd_history_store_;
 
-	std::mutex handler_lock_;
+	std::mutex callback_lock_;
 	std::recursive_mutex console_lock_;
 	std::string command_;
-	std::string suggested_;
+	std::string hint_;
 	std::string prefix_pad_;
 	std::jthread input_reader_;
 
 	std::unique_ptr<void, HandleClose> semaphore_;
 
-	std::string_view suggestion_substring();
+	std::string_view hint_substring();
 	boost::container::small_vector<char, sv_reserve> out_buf_;
 	void print_command_table(std::span<const commands::Suggestions::Record> matches);
 	std::string_view generate_timestamp(std::span<char> buffer);
@@ -77,7 +77,7 @@ class CommandSink final : public log::CommandSink {
 	void insert_character(char ch);
 	void delete_character(bool after);
 	void cursor_reposition(CursorPosition position);
-	void update_suggestion();
+	void update_completion_hint();
 	void read_console_input(const std::stop_token token);
 	void dispatch_command();
 	void write_buffer(std::span<const char> buffer, bool redraw = true);
@@ -92,9 +92,9 @@ public:
 	void write(Severity severity, Filter type, std::string_view prefix, std::string_view record, bool flush) override;
 	void batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) override;
 
-	void register_handler(CommandHandler handler) override;
-	void register_autocomplete(Autocomplete handler) override;
-	void register_completion_hint(CompletionHintHandler handler) override;
+	void register_handler(CommandFn handler) override;
+	void register_autocomplete(AutocompleteFn handler) override;
+	void register_completion_hint(CompletionHintFn handler) override;
 
 	void clear_console() override;
 	bool invoke(const std::string_view command) override;

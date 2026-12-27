@@ -161,7 +161,7 @@ TerminalControl::~TerminalControl() {
 
 #ifdef _WIN32
 
-void TerminalControl::write(std::string_view text) {
+void TerminalControl::write(std::span<const char> text) {
 	auto data = text.data();
 	auto remaining = text.size();
 
@@ -191,7 +191,7 @@ void TerminalControl::write(std::string_view text) {
 
 #else
 
-void TerminalControl::write(std::string_view text) {
+void TerminalControl::write(std::span<const char> text) {
 	const char* data = text.data();
 	std::size_t left = text.size();
 

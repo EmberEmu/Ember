@@ -44,19 +44,20 @@ class CommandSink final : public log::CommandSink {
 	static constexpr auto reserve_buf_size = 512u;
 	static constexpr auto timestamp_buf_size = 64u;
 	static constexpr auto max_command_length = 256u;
-	static constexpr auto max_buf_size = 4096u;
-
+	static constexpr auto max_table_buf_size = 4096u;
+	static constexpr auto max_buf_size = 65536u;
+	
 	CommandSinkOptions config_;
 
-	CommandHandler handler_;
-	Autocomplete autocomplete_;
-	CompletionHintHandler suggestion_;
+	CommandFn handler_fn_;
+	AutocompleteFn autocomplete_fn_;
+	CompletionHintFn completion_hint_fn_;
 
-	std::mutex handler_lock_;
-	std::recursive_mutex console_lock_;
+	std::mutex callback_lock_;
+	std::mutex console_lock_;
 
 	std::string command_;
-	std::string suggested_;
+	std::string hint_;
 	std::jthread input_reader_;
 	TerminalControl terminal_;
 	bool log_line_used_ = false;
@@ -68,28 +69,33 @@ class CommandSink final : public log::CommandSink {
 
 	boost::container::small_vector<char, sv_reserve> out_buf_;
 
-	std::string_view suggestion_substring();
+	std::string_view hint_substring();
 
 	void print_command_table(std::span<const commands::Suggestions::Record> matches);
 	std::string_view generate_timestamp(std::span<char> buffer);
 
 	void clear_line();
-	void redraw_prompt();
+	void redraw_prompt(bool lock_console);
+	void append_prompt();
+	void append_style(std::string_view style);
 
 	void history_scroll(detail::CommandHistory::ScrollDirection dir);
 	void buffer_scroll(CursorDirection dir, const KeyEvent& event);
 	void insert_character(char ch);
 	void delete_character(bool after, const KeyEvent& event);
 	void cursor_reposition(CursorPosition position);
-	void update_suggestion();
+	void update_completion_hint();
 	void apply_theme();
 	void reset_theme();
+	bool should_log(Severity severity, Filter type) const;
 
 	void read_console_input(std::stop_token token);
 	void dispatch_command();
 
 	void write_buffer(std::span<const char> buffer, bool redraw = true);
-	void do_batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records);
+	void buffer_record(Severity severity, std::string_view prefix, std::string_view record, std::string_view timestamp);
+	void append(std::string_view fragment);
+	void write_output(bool flush);
 
 	void autocomplete();
 
@@ -107,9 +113,9 @@ public:
 
 	void set_theme(Theme theme);
 
-	void register_handler(CommandHandler handler) override;
-	void register_autocomplete(Autocomplete handler) override;
-	void register_completion_hint(CompletionHintHandler handler) override;
+	void register_handler(CommandFn handler) override;
+	void register_autocomplete(AutocompleteFn handler) override;
+	void register_completion_hint(CompletionHintFn handler) override;
 
 	void clear_console() override;
 	bool invoke(std::string_view command) override;

@@ -227,9 +227,9 @@ void CommandSink::clear_line() {
 	FillConsoleOutputAttribute(handle, info.wAttributes, window_width, startPos, &written);
 }
 
-std::string_view CommandSink::suggestion_substring() {
-	if(auto pos = suggested_.find(command_); pos != std::string::npos) {
-		return std::string_view(suggested_).substr(pos + command_.length());
+std::string_view CommandSink::hint_substring() {
+	if(auto pos = hint_.find(command_); pos != std::string::npos) {
+		return std::string_view(hint_).substr(pos + command_.length());
 	} else {
 		return {};
 	}
@@ -266,7 +266,7 @@ void CommandSink::redraw_prompt(bool update_cursor) {
     const SHORT width = info.dwSize.X;
 
 	// process command
-	const auto suggested = suggestion_substring();
+	const auto suggested = hint_substring();
 	const auto clamp = std::min(width - config_.prompt.size() - 1, command_.size());
 	const auto user_input = std::format("{}{}", command_, suggested);
     const std::string full_input = std::format("{}{}", config_.prompt, user_input);
@@ -325,7 +325,7 @@ void CommandSink::redraw_prompt(bool update_cursor) {
 void CommandSink::dispatch_command() {
 	boost::trim(command_);
 
-	suggested_.clear();
+	hint_.clear();
 	
 	// if the string was just whitespace
 	if(command_.empty()) {
@@ -370,7 +370,7 @@ void CommandSink::history_scroll(const CommandHistory::ScrollDirection dir) {
 	}
 
 	command_ = *line;
-	update_suggestion();
+	update_completion_hint();
 	redraw_prompt();
 }
 
@@ -399,7 +399,7 @@ void CommandSink::delete_character(const bool current) {
 		}
 	}
 
-	update_suggestion();
+	update_completion_hint();
 	redraw_prompt();
 	info.dwCursorPosition.X = gsl::narrow_cast<SHORT>(config_.prompt.size() + rel_pos);
 	SetConsoleCursorPosition(handle, info.dwCursorPosition);
@@ -467,14 +467,14 @@ void CommandSink::insert_character(char ch) {
 
 	++rel_pos;
 
-	auto suggest_view = suggestion_substring();
+	auto suggest_view = hint_substring();
 
 	// prevent calling the handler for every key stroke if we
 	// know the result wouldn't change
-	if((suggest_view.empty() && !suggested_.empty())
+	if((suggest_view.empty() && !hint_.empty())
 	   || command_.size() == 1
 	   || rel_pos != command_.size()) {
-		update_suggestion();
+		update_completion_hint();
 	}
 
 	redraw_prompt();
@@ -535,11 +535,11 @@ void CommandSink::read_console_input(const std::stop_token token) {
 }
 
 void CommandSink::autocomplete() {
-	if(!autocomplete_) {
+	if(!autocomplete_fn_) {
 		return;
 	}
 
-	const auto result = autocomplete_(command_);
+	const auto result = autocomplete_fn_(command_);
 
 	if(result.records.empty()) {
 		return;
@@ -719,38 +719,38 @@ void CommandSink::write_buffer(std::span<const char> buffer, bool redraw) {
 	}
 }
 
-void CommandSink::update_suggestion() {
-	std::lock_guard lock(handler_lock_);
+void CommandSink::update_completion_hint() {
+	std::lock_guard lock(callback_lock_);
 
-	if(suggestion_) {
-		suggested_ = suggestion_(command_);
+	if(completion_hint_fn_) {
+		hint_ = completion_hint_fn_(command_);
 	}
 }
 
-void CommandSink::register_handler(CommandHandler handler) {
-	std::lock_guard lock(handler_lock_);
-	handler_ = std::move(handler);
+void CommandSink::register_handler(CommandFn handler) {
+	std::lock_guard lock(callback_lock_);
+	handler_fn_ = std::move(handler);
 }
 
-void CommandSink::register_autocomplete(Autocomplete handler) {
-	std::lock_guard lock(handler_lock_);
-	autocomplete_ = std::move(handler);
+void CommandSink::register_autocomplete(AutocompleteFn handler) {
+	std::lock_guard lock(callback_lock_);
+	autocomplete_fn_ = std::move(handler);
 }
 
-void CommandSink::register_completion_hint(CompletionHintHandler handler) {
-	std::lock_guard lock(handler_lock_);
-	suggestion_ = std::move(handler);
+void CommandSink::register_completion_hint(CompletionHintFn handler) {
+	std::lock_guard lock(callback_lock_);
+	completion_hint_fn_ = std::move(handler);
 }
 
 bool CommandSink::invoke(const std::string_view command) {
-	std::lock_guard lock(handler_lock_);
+	std::lock_guard lock(callback_lock_);
 
-	if(handler_) {
-		handler_(command);
-		return true;
+	if(!handler_fn_) {
+		return false;
 	}
 	
-	return false;
+	handler_fn_(command);
+	return true;
 }
 
 void CommandSink::HandleClose::operator()(void* handle) const noexcept {

@@ -22,9 +22,11 @@
 
 namespace ember::log::posix {
 
-constexpr std::string_view ansi_reset   = "\x1b[0m"; // clears all attributes
-constexpr std::string_view ansi_erase   = "\033[K";  // erase to end of line
+constexpr std::string_view ansi_reset   = "\x1b[0m";      // clears all attributes
+constexpr std::string_view ansi_erase   = "\033[K";       // erase to end of line
 constexpr std::string_view cursor_reset = "\033]112\007";
+constexpr std::string_view sync_begin   = "\x1b[?2026h";  // DECSET 2026
+constexpr std::string_view sync_end     = "\x1b[?2026l";  // DECSET 2026
 
 CommandSink::CommandSink(CommandSinkOptions config)
 	: log::CommandSink(std::string(sink_name), config.severity, config.filter)
@@ -42,7 +44,7 @@ CommandSink::CommandSink(CommandSinkOptions config)
 	apply_theme();
 
 	input_reader_ = std::jthread([this](auto stop_token) {
-		redraw_prompt();
+		redraw_prompt(true);
 		read_console_input(stop_token);
 	});
 }
@@ -62,28 +64,17 @@ void CommandSink::stop() {
 	terminal_.wake();
 }
 
-void CommandSink::batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) {
-	if(!config_.colours) [[unlikely]] {
-		do_batch_write(records);
-	} else { // we can't do batch output if we need to colour each individual log record - todo, we can in this sink, actually
-		for(auto& [detail, prefix, data] : records) {
-			write(detail.severity, detail.type, prefix, data, false);
-		}
-	}
+bool CommandSink::should_log(Severity severity, Filter type) const {
+	return this->severity() <= severity && !(this->filter() & type);
 }
 
-void CommandSink::do_batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) {
-	std::size_t size = 0;
-	bool matches = false;
+void CommandSink::batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) {
+	const auto filter_match = [&](const auto& entry) {
+		const auto& detail = std::get<0>(entry);
+		return should_log(detail.severity, detail.type);
+	};
 
-	for(auto&& [detail, prefix, data] : records) {
-		if(severity() <= detail.severity && !(filter()  & detail.type)) {
-			size += data.size();
-			matches = true;
-		}
-	}
-
-	if(!matches) {
+	if(std::ranges::none_of(records, filter_match)) {
 		return;
 	}
 
@@ -91,60 +82,67 @@ void CommandSink::do_batch_write(std::span<const std::tuple<RecordDetail, std::s
 	const auto timestamp = generate_timestamp(ts_buffer);
 
 	std::lock_guard guard(console_lock_);
-	out_buf_.reserve(size + (10 * records.size()));
+	bool first = true;
 
-	for(auto&& [detail, prefix, data] : records) {
-		if(severity() > detail.severity || (filter() & detail.type)) {
+	for(auto& [detail, prefix, data] : records) {
+		if(!should_log(detail.severity, detail.type)) {
 			continue;
 		}
 
-		std::string_view severity = severity_string(detail.severity);
-		const auto pad_sz = detail::calculate_prefix_padding(prefix, prefix_pad_);
-		const auto cur_sz = out_buf_.size();
+		if(!std::exchange(first, false)) {
+			append("\n");
+		}
 
-		const auto req_buf_size
-			= cur_sz
-			+ prefix.size()
-			+ pad_sz
-			+ timestamp.size()
-			+ severity.size()
-			+ data.size();
-
-		out_buf_.resize(req_buf_size, boost::container::default_init);
-		auto write_ptr = out_buf_.data() + cur_sz;
-		std::size_t offset = 0;
-
-		std::memcpy(write_ptr + offset, timestamp.data(), timestamp.size());
-		offset += timestamp.size();
-
-		std::memcpy(write_ptr + offset, prefix.data(), prefix.size());
-		offset += prefix.size();
-
-		std::memcpy(write_ptr + offset, prefix_pad_.data(), pad_sz);
-		offset += pad_sz;
-	
-		std::memcpy(write_ptr + offset, severity.data(), severity.size());
-		offset += severity.size();
-
-		std::memcpy(write_ptr + offset, data.data(), data.size());
+		buffer_record(detail.severity, prefix, data, timestamp);
 	}
 
-	write_buffer(out_buf_, false);
-	redraw_prompt();
-	out_buf_.clear();
-
-	if(out_buf_.capacity() > max_buf_size) [[unlikely]] {
-		out_buf_.shrink_to_fit();
-	}
+	append_prompt();
+	write_output(false);
 }
 
 void CommandSink::write(Severity severity, Filter type,	std::string_view prefix, std::string_view record, bool flush) {
-	if(this->severity() > severity || (this->filter() & type)) {
+	if(!should_log(severity, type)) {
 		return;
 	}
 
 	[[indeterminate]] std::array<char, timestamp_buf_size> ts_buffer;
 	const auto timestamp = generate_timestamp(ts_buffer);
+
+	std::lock_guard guard(console_lock_);
+	buffer_record(severity, prefix, record, timestamp);
+	append_prompt();
+	write_output(flush);
+}
+
+void CommandSink::write_output(bool flush) {
+	terminal_.write(sync_begin);
+	write_buffer(out_buf_, false);
+	terminal_.write(sync_end);
+
+	out_buf_.clear();
+
+	if(out_buf_.capacity() > max_buf_size) [[unlikely]] {
+		out_buf_.shrink_to_fit();
+	}
+
+	if(flush) {
+		if(std::fflush(stdout) != 0) {
+			throw exception("Unable to flush log record to console");
+		}
+	}
+}
+
+void CommandSink::append(std::string_view fragment) {
+	out_buf_.insert(out_buf_.end(), fragment.begin(), fragment.end());
+}
+
+void CommandSink::append_style(std::string_view style) {
+	if(config_.colours) {
+		append(style);
+	}
+}
+
+void CommandSink::buffer_record(Severity severity, std::string_view prefix, std::string_view record, std::string_view timestamp) {
 	const std::string_view sevsv = severity_string(severity);
 	const auto pad_sz = detail::calculate_prefix_padding(prefix, prefix_pad_);
 
@@ -161,7 +159,6 @@ void CommandSink::write(Severity severity, Filter type,	std::string_view prefix,
 		+ record.size()
 		+ sevsv.size();
 
-	std::lock_guard guard(console_lock_);
 	const auto& theme = config_.theme;
 
 	const auto prefix_style = severity_style(theme.prefix, severity);
@@ -190,18 +187,7 @@ void CommandSink::write(Severity severity, Filter type,	std::string_view prefix,
 		}
 	}
 
-	out_buf_.resize(buff_req_size, boost::container::default_init);
-
-	std::size_t offset = 0;
-
-	const auto append = [&](auto&& fragment) {
-		if(fragment.size() > out_buf_.size() - offset) {
-			throw std::runtime_error("output buffer size != offset, bad calculation");
-		}
-
-		std::copy(fragment.begin(), fragment.end(), out_buf_.begin() + offset);
-		offset += fragment.size();
-	};
+	const auto expected_size = out_buf_.size() + buff_req_size;
 
 	// generate output
 	if(config_.colours) [[likely]] {
@@ -216,7 +202,7 @@ void CommandSink::write(Severity severity, Filter type,	std::string_view prefix,
 
 		append(prefix_style);
 		append(prefix);
-		append(std::string_view(prefix_pad_.data(), pad_sz));
+		append({ prefix_pad_.data(), pad_sz });
 		append(tag_style);
 		append(sevsv);
 		append(text_style);
@@ -231,28 +217,15 @@ void CommandSink::write(Severity severity, Filter type,	std::string_view prefix,
 		}
 	} else {
 		append(timestamp);
+		append(prefix);
+		append({ prefix_pad_.data(), pad_sz });
 		append(sevsv);
 		append(record);
 	}
 
-	if(offset != buff_req_size) {
+	if(out_buf_.size() != expected_size) {
+		out_buf_.clear();
 		throw std::runtime_error("output buffer size calculation error");
-	}
-
-	// output
-	write_buffer(out_buf_, false);
-	redraw_prompt();
-
-	if(flush) {
-		if(std::fflush(stdout) != 0) {
-			throw exception("Unable to flush log record to console");
-		}
-	}
-
-	out_buf_.clear();
-
-	if(out_buf_.capacity() > max_buf_size) [[unlikely]] {
-		out_buf_.shrink_to_fit();
 	}
 }
 
@@ -284,133 +257,119 @@ void CommandSink::clear_line() {
 	terminal_.clear_line();
 }
 
-std::string_view CommandSink::suggestion_substring() {
-	if(const auto pos = suggested_.find(command_); pos != std::string::npos) {
-		return std::string_view(suggested_).substr(pos + command_.length());
+std::string_view CommandSink::hint_substring() {
+	if(const auto pos = hint_.find(command_); pos != std::string::npos) {
+		return std::string_view(hint_).substr(pos + command_.length());
 	}
 
 	return {};
 }
 
-void CommandSink::redraw_prompt() {
-   std::lock_guard guard(console_lock_);
+void CommandSink::redraw_prompt(bool lock_console) {
+	const auto draw = [this] {
+		append(sync_begin);
+		append_prompt();
+		append(sync_end);
 
-    const auto [rows, cols] = terminal_.get_size();
-	
-    const auto available = cols > config_.prompt.size() + 1?
-		static_cast<std::size_t>(cols) - config_.prompt.size() - 1 : 0u; // todo, size_t literal
-
-    const auto visible_command = command_.substr(0, available);
-    const auto suggestion = suggestion_substring();
-
-    const auto visible_suggestion = suggestion.substr(0, available > visible_command.size()?
-		available - visible_command.size() : 0
-    );
-
-    const auto visible_cursor = std::min(cursor_pos_, command_.size());
-
-    const auto cursor_col = std::min(
-		config_.prompt.size() + visible_cursor + 1, static_cast<std::size_t>(cols)
-	);
-
-	std::size_t offset = 0;
-	[[indeterminate]] boost::container::small_vector<char, max_buf_size> buffer(
-		max_buf_size, boost::container::default_init
-	);
-
-	const auto append = [&](const std::string_view fragment) {
-		const auto required_size = offset + fragment.size();
-
-		if(fragment.size() > buffer.size() - offset) {
-			buffer.resize(
-				std::max(required_size, buffer.size() * 2),
-				boost::container::default_init
-			);
-		}
-
-		std::copy(fragment.begin(), fragment.end(), buffer.begin() + offset);
-		offset += fragment.size();
+		terminal_.write(out_buf_);
+		out_buf_.clear();
 	};
 
+	if(lock_console) {
+		std::lock_guard guard(console_lock_);
+		draw();
+	} else {
+		draw();
+	}
+}
+
+void CommandSink::append_prompt() {
+	const auto [rows, cols] = terminal_.get_size();
+	const auto width = static_cast<std::size_t>(cols);
+	const auto prompt_size = config_.prompt.size();
+	const auto available = width > prompt_size + 1? width - prompt_size - 1 : 0u; // todo, size_t literal
+
+	// scroll horizontally so that the cursor stays in view
+	const auto cursor = std::min<std::size_t>(cursor_pos_, command_.size());
+	const auto start = cursor > available? cursor - available : 0u;
+
+	const auto visible_command = std::string_view(command_).substr(start, available);
+	const auto visible_suggestion = hint_substring().substr(0, available - visible_command.size());
+	const auto cursor_col = std::min(prompt_size + (cursor - start) + 1, width);
+
 	const auto& theme = config_.theme;
+	const auto row = std::to_string(rows);
 
-    append("\x1b[?25l"); // hide cursor
+	append("\x1b[?25l"); // hide cursor
 	append("\x1b[");
-	append(std::to_string(rows));
-	append(";1H"); // move
-    append("\x1b[2K"); // erase line
-
-    if(config_.colours) {
-        append(theme.prompt);
-    }
-
+	append(row);
+	append(";1H");       // move
+	append("\x1b[2K");   // erase line
+	append_style(theme.prompt);
 	append(config_.prompt);
-
-    if(config_.colours) {
-		append(theme.input);
-    }
-
+	append_style(theme.input);
 	append(visible_command);
-
-    if(config_.colours) {
-		append(theme.suggestion);
-    }
-
+	append_style(theme.suggestion);
 	append(visible_suggestion);
-	append(theme.reset);
+	append_style(theme.reset);
 	append("\x1b[");
-	append(std::to_string(rows));
+	append(row);
 	append(";");
 	append(std::to_string(cursor_col));
 	append("H");
 	append("\x1b[?25h"); // restore cursor
-
-	const std::string_view output(buffer.data(), offset);
-    terminal_.write(output);
 }
 
 void CommandSink::dispatch_command() {
-	boost::trim(command_);
-	cursor_pos_ = command_.size();
-	suggested_.clear();
+	std::string line;
+	
+	{
+		std::lock_guard guard(console_lock_);
+		line = std::exchange(command_, {});
+		cursor_pos_ = 0;
+		hint_.clear();
+	}
 
-	if(command_.empty()) {
-		redraw_prompt();
+	redraw_prompt(true);
+	boost::trim(line);
+
+	if(line.empty()) {
 		return;
 	}
 
-	if(!invoke(command_)) {
+	if(!invoke(line)) {
 		constexpr std::string_view message =
 			"Unable to execute command, no command handler has been registered\n";
 
+		std::lock_guard guard(console_lock_);
+
 		if(config_.colours) {
-			std::lock_guard guard(console_lock_);
 			terminal_.write(config_.theme.text.conerr);
-			write_buffer(message, false);
-			terminal_.write(config_.theme.reset);
-		} else {
-			write_buffer(message, false);
 		}
+
+		write_buffer(message, false);
+
+		if(config_.colours) {
+			terminal_.write(config_.theme.reset);
+		}
+
+		redraw_prompt(false);
 	}
 
 	if(cmd_history_store_) {
-		auto res = cmd_history_store_->insert(std::move(command_));
+		const auto res = cmd_history_store_->insert(std::move(line));
 
 		if(res != CommandHistoryStore::Result::success) {
 			const auto msg = std::format(
 				"Internal command sink error: insert error, {}", to_string(res)
 			);
 
-			write_buffer(msg, false);
+			std::lock_guard guard(console_lock_);
+			write_buffer(msg, true);
 		}
 	} else {
-		cmd_history_.insert(std::move(command_));
+		cmd_history_.insert(std::move(line));
 	}
-
-	command_.clear();
-	cursor_pos_ = 0;
-
-	redraw_prompt();
 }
 
 void CommandSink::history_scroll(detail::CommandHistory::ScrollDirection dir) {
@@ -420,13 +379,17 @@ void CommandSink::history_scroll(detail::CommandHistory::ScrollDirection dir) {
 		return;
 	}
 
+	std::lock_guard guard(console_lock_);
 	command_ = *line;
 	cursor_pos_ = command_.size();
-	update_suggestion();
-	redraw_prompt();
+
+	update_completion_hint();
+	redraw_prompt(false);
 }
 
 void CommandSink::delete_character(bool after, const KeyEvent& event) {
+	std::lock_guard guard(console_lock_);
+
 	if(after) {
 		if(cursor_pos_ < command_.size()) {
 			command_.erase(cursor_pos_, 1);
@@ -447,11 +410,13 @@ void CommandSink::delete_character(bool after, const KeyEvent& event) {
 		}
 	}
 
-	update_suggestion();
-	redraw_prompt();
+	update_completion_hint();
+	redraw_prompt(false);
 }
 
 void CommandSink::buffer_scroll(CursorDirection dir, const KeyEvent& event) {
+	std::lock_guard guard(console_lock_);
+
 	if(has_modifier(event.modifier, KeyModifier::alt)) {
 		if(dir == CursorDirection::back && cursor_pos_) {
 			auto pos = command_.find_last_not_of(' ', cursor_pos_ - 1);
@@ -481,7 +446,7 @@ void CommandSink::buffer_scroll(CursorDirection dir, const KeyEvent& event) {
 		}
 	}
 
-	redraw_prompt();
+	redraw_prompt(false);
 }
 
 void CommandSink::insert_character(char ch) {
@@ -489,20 +454,23 @@ void CommandSink::insert_character(char ch) {
 		return;
 	}
 
-	command_.insert(cursor_pos_, 1, ch);
-	++cursor_pos_;
+	{
+		std::lock_guard guard(console_lock_);
+		command_.insert(cursor_pos_, 1, ch);
+		++cursor_pos_;
+	}
 
-	const auto suggestion = suggestion_substring();
+	const auto suggestion = hint_substring();
 
 	// prevent calling the handler for every key stroke if we
 	// know the result wouldn't change
-	if((suggestion.empty() && !suggested_.empty()) ||
+	if((suggestion.empty() && !hint_.empty()) ||
 		command_.size() == 1 ||
 		cursor_pos_ != command_.size()) {
-		update_suggestion();
+		update_completion_hint();
 	}
 
-	redraw_prompt();
+	redraw_prompt(true);
 }
 
 void CommandSink::read_console_input(std::stop_token token) {
@@ -512,8 +480,6 @@ void CommandSink::read_console_input(std::stop_token token) {
 		if(token.stop_requested()) {
 			break;
 		}
-
-		std::lock_guard guard(console_lock_);
 
 		switch(event.key) {
 			case Key::character:
@@ -564,15 +530,16 @@ void CommandSink::read_console_input(std::stop_token token) {
 }
 
 void CommandSink::autocomplete() {
-	Autocomplete handler;
+	AutocompleteFn handler;
 
 	{
-		std::lock_guard guard(handler_lock_);
-		handler = autocomplete_;
-	}
+		std::lock_guard guard(callback_lock_);
 
-	if(!handler) {
-		return;
+		if(!autocomplete_fn_) {
+			return;
+		}
+
+		handler = autocomplete_fn_;
 	}
 
 	const auto result = handler(command_);
@@ -581,27 +548,30 @@ void CommandSink::autocomplete() {
 		return;
 	}
 
-	std::lock_guard guard(console_lock_);
-
-	command_ = result.substring;
-	cursor_pos_ = command_.size();
+	{
+		std::lock_guard guard(console_lock_);
+		command_ = result.substring;
+		cursor_pos_ = command_.size();
+	}
 
 	print_command_table(result.records);
-
-	update_suggestion();
-	redraw_prompt();
+	update_completion_hint();
+	redraw_prompt(true);
 }
 
 void CommandSink::print_command_table(std::span<const commands::Suggestions::Record> matches) {
-	boost::container::small_vector<char, max_buf_size> buffer;
+	boost::container::small_vector<char, max_table_buf_size> buffer;
 	const auto [_, cols] = terminal_.get_size();
 	generate_command_table(matches, buffer, cols);
+
+	std::lock_guard guard(console_lock_);
 	write_buffer(buffer, false);
 }
 
 void CommandSink::cursor_reposition(CursorPosition position) {
+	std::lock_guard guard(console_lock_);
 	cursor_pos_ = position == CursorPosition::start? 0 : command_.size();
-	redraw_prompt();
+	redraw_prompt(false);
 }
 
 void CommandSink::clear_console() {
@@ -613,83 +583,57 @@ void CommandSink::clear_console() {
 	const auto [rows, _] = terminal_.get_size();
 	terminal_.set_log_region(rows);
 
-	redraw_prompt();
+	redraw_prompt(false);
 }
 
-void CommandSink::write_buffer(std::span<const char> buffer, bool redraw) {
+void CommandSink::update_completion_hint() {
+	std::string suggested;
+
+	{
+		std::lock_guard guard(callback_lock_);
+
+		if(!completion_hint_fn_) {
+			return;
+		}
+
+		suggested = completion_hint_fn_(command_);
+	}
+
 	std::lock_guard guard(console_lock_);
-
-    if(buffer.empty()) {
-        if(redraw) {
-            redraw_prompt();
-        }
-
-        return;
-    }
-
-    const auto [rows, _] = terminal_.get_size();
-    terminal_.set_log_region(static_cast<int>(rows));
-
-    // scroll the log region up
-    if(log_line_used_) {
-        terminal_.write("\x1b[S");
-    }
-
-    terminal_.move_to(std::max(1u, rows - 1), 1);
-    terminal_.clear_line();
-
-    auto text = std::string_view(buffer.data(), buffer.size());
-
-    if(text.ends_with('\n')) {
-        text.remove_suffix(1);
-    }
-
-    terminal_.write(text);
-	log_line_used_ = true;
-
-	if(redraw) {
-		redraw_prompt();
-	}
+	hint_ = std::move(suggested);
 }
 
-void CommandSink::update_suggestion() {
-	std::lock_guard lock(handler_lock_);
-
-	if(suggestion_) {
-		suggested_ = suggestion_(command_);
-	}
+void CommandSink::register_autocomplete(AutocompleteFn handler) {
+	std::lock_guard guard(callback_lock_);
+	autocomplete_fn_ = std::move(handler);
 }
 
-void CommandSink::register_autocomplete(Autocomplete handler) {
-	std::lock_guard guard(handler_lock_);
-	autocomplete_ = std::move(handler);
+void CommandSink::register_handler(CommandFn handler) {
+	std::lock_guard guard(callback_lock_);
+	handler_fn_ = std::move(handler);
 }
 
-void CommandSink::register_handler(CommandHandler handler) {
-	std::lock_guard guard(handler_lock_);
-	handler_ = std::move(handler);
-}
-
-void CommandSink::register_completion_hint(CompletionHintHandler handler) {
-	std::lock_guard guard(handler_lock_);
-	suggestion_ = std::move(handler);
+void CommandSink::register_completion_hint(CompletionHintFn handler) {
+	std::lock_guard guard(callback_lock_);
+	completion_hint_fn_ = std::move(handler);
 }
 
 bool CommandSink::invoke(const std::string_view command) {
-	std::lock_guard lock(handler_lock_);
+	std::lock_guard lock(callback_lock_);
 
-	if(handler_) {
-		handler_(command);
-		return true;
+	if(!handler_fn_) {
+		return false;
 	}
 
-	return false;
+	handler_fn_(command);
+	return true;
 }
 
 void CommandSink::set_theme(Theme theme) {
 	std::lock_guard guard(console_lock_);
 	config_.theme = std::move(theme);
 	apply_theme();
+	redraw_prompt(false);
 }
 
 void CommandSink::apply_theme() {
@@ -697,7 +641,7 @@ void CommandSink::apply_theme() {
 		return;
 	}
 
-	write_buffer(config_.theme.cursor);
+	terminal_.write(config_.theme.cursor);
 
 	if(!config_.no_background) {
 		terminal_.write(config_.theme.bg);
@@ -705,8 +649,37 @@ void CommandSink::apply_theme() {
 }
 
 void CommandSink::reset_theme() {
-	write_buffer(ansi_reset);
-	write_buffer(cursor_reset);
+	terminal_.write(ansi_reset);
+	terminal_.write(cursor_reset);
+}
+
+void CommandSink::write_buffer(std::span<const char> buffer, bool redraw) {
+	if(!buffer.empty()) {
+		const auto [rows, _] = terminal_.get_size();
+		terminal_.set_log_region(static_cast<int>(rows));
+
+		// scroll the log region up
+		if(log_line_used_) {
+			terminal_.write("\x1b[S");
+		}
+
+		terminal_.move_to(std::max(1u, rows - 1), 1);
+		terminal_.clear_line();
+
+		auto text = std::string_view(buffer.data(), buffer.size());
+
+		if(text.ends_with('\n')) {
+			text.remove_suffix(1);
+		}
+
+		terminal_.write(text);
+		log_line_used_ = true;
+	}
+
+	// only request a redraw if buffer isn't out_buf_
+	if(redraw) {
+		redraw_prompt(false);
+	}
 }
 
 } // posix, log, ember
