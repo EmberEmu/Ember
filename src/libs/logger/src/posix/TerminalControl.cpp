@@ -563,15 +563,14 @@ void TerminalControl::restore() {
 		return;
 	}
 
-	constexpr std::string_view cleanup = "\x1b[0m\x1b[r\x1b[?25h";
-	write(cleanup);
-
-	gsl::finally([&]() {
+	const auto set_console_modes = gsl::finally([&]() {
 		SetConsoleMode(input_handle_, original_input_mode_);
 		SetConsoleMode(output_handle_, original_output_mode_);
-
 		active_ = false;
 	});
+
+	constexpr std::string_view cleanup = "\x1b[0m\x1b[r\x1b[?25h";
+	write(cleanup);
 }
 
 #else
