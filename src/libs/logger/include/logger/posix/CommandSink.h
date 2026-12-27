@@ -89,7 +89,7 @@ class CommandSink final : public log::CommandSink {
 	void dispatch_command();
 
 	void write_buffer(std::span<const char> buffer, bool redraw = true);
-	void do_batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records);
+	void do_batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records);
 
 	void autocomplete();
 
@@ -103,7 +103,7 @@ public:
 	void stop();
 
 	void write(Severity severity, Filter type, std::string_view prefix, std::string_view record, bool flush) override;
-	void batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records) override;
+	void batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) override;
 
 	// void prefix_width(unsigned int width) { prefix_pad_ = std::string(width, ' '); } - todo
 	void set_theme(Theme theme);
@@ -115,7 +115,7 @@ public:
 	void clear_console() override;
 	bool invoke(std::string_view command) override;
 
-	bool unique() override { return true; }
+	bool unique() const override { return true; }
 
 	static constexpr std::string_view name() { return sink_name; }
 };

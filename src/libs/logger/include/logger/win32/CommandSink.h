@@ -81,7 +81,7 @@ class CommandSink final : public log::CommandSink {
 	void read_console_input(const std::stop_token stop);
 	void dispatch_command();
 	void write_buffer(std::span<const char> buffer, bool redraw = true);
-	void do_batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records);
+	void do_batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records);
 	void autocomplete();
 
 public:
@@ -90,7 +90,7 @@ public:
 
 	void stop();
 	void write(Severity severity, Filter type, std::string_view prefix, std::string_view record, bool flush) override;
-	void batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records) override;
+	void batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) override;
 
 	void register_handler(CommandHandler handler) override;
 	void register_autocomplete(Autocomplete handler) override;
@@ -99,7 +99,7 @@ public:
 	void clear_console() override;
 	bool invoke(const std::string_view command) override;
 
-	bool unique() override { return true; }
+	bool unique() const override { return true; }
 
 	static constexpr std::string_view name() { return sink_name; }
 };

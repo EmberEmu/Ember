@@ -62,7 +62,7 @@ void CommandSink::stop() {
 	terminal_.wake();
 }
 
-void CommandSink::batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records) {
+void CommandSink::batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) {
 	if(!config_.colours) [[unlikely]] {
 		do_batch_write(records);
 	} else { // we can't do batch output if we need to colour each individual log record - todo, we can in this sink, actually
@@ -72,7 +72,7 @@ void CommandSink::batch_write(const std::span<std::tuple<RecordDetail, std::stri
 	}
 }
 
-void CommandSink::do_batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records) {
+void CommandSink::do_batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) {
 	std::size_t size = 0;
 	bool matches = false;
 

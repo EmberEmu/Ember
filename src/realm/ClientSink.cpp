@@ -45,7 +45,7 @@ void ClientSink::write(log::Severity severity, log::Filter type, std::string_vie
 	dispatch(std::move(message));
 }
 
-void ClientSink::batch_write(const std::span<std::tuple<log::RecordDetail, std::string_view, std::string>>& records) {
+void ClientSink::batch_write(std::span<const std::tuple<log::RecordDetail, std::string_view, std::string>> records) {
 	std::string messages;
 	messages.reserve(reserve_size * records.size());
 

@@ -52,7 +52,7 @@ public:
 	impl(std::string name, Severity severity, Filter filter, const std::string& host, unsigned int port,
 	     Facility facility, std::string tag);
 	void write(Severity severity, Filter type, std::string_view tuple, std::string_view record, bool flush) override;
-	void batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records) override;
+	void batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) override;
 };
 
 SyslogSink::impl::impl(std::string name, Severity severity, Filter filter, const std::string& host,
@@ -122,7 +122,7 @@ void SyslogSink::impl::write(Severity severity, Filter type, std::string_view pr
 	socket_.send(segments, 0, err);
 }
 
-void SyslogSink::impl::batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records) {
+void SyslogSink::impl::batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) {
 	for(auto& [detail, prefix, data] : records) {
 		write(detail.severity, detail.type, prefix, data, false);
 	}
@@ -139,7 +139,7 @@ void SyslogSink::write(Severity severity, Filter type, std::string_view prefix, 
 	pimpl_->write(severity, type, prefix, record, flush);
 }
 
-void SyslogSink::batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records) {
+void SyslogSink::batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) {
 	pimpl_->batch_write(records);
 }
 

@@ -23,7 +23,7 @@ ConsoleSink::ConsoleSink(ConsoleSinkOptions options)
 	, config_(std::move(options))
 	, prefix_pad_(detail::generate_prefix_padding(config_.prefix_width)) {}
 
-void ConsoleSink::batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records) {
+void ConsoleSink::batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) {
 	if(!config_.colours) [[unlikely]] {
 		do_batch_write(records);
 	} else { // we can't do batch output if we need to colour each individual log record
@@ -33,7 +33,7 @@ void ConsoleSink::batch_write(const std::span<std::tuple<RecordDetail, std::stri
 	}
 }
 
-void ConsoleSink::do_batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records) {
+void ConsoleSink::do_batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) {
 	std::size_t size = 0;
 	Severity sink_sev = this->severity();
 	Filter sink_filter = this->filter();

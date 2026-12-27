@@ -153,7 +153,7 @@ void FileSink::rotate_check(std::size_t buffer_size, const std::tm& curr_time) {
 	}
 }
 
-void FileSink::batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records) {
+void FileSink::batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) {
 	std::tm curr_time = detail::current_time();
 	std::size_t size = 0;
 	Severity severity = this->severity();

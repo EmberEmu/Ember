@@ -34,13 +34,13 @@ class ConsoleSink final : public Sink {
 	boost::container::small_vector<char, sv_reserve> out_buf_;
 
 	std::size_t generate_timestamp(std::span<char> buffer);
-	void do_batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records);
+	void do_batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records);
 
 public:
 	explicit ConsoleSink(ConsoleSinkOptions options);
 
 	void write(Severity severity, Filter type, std::string_view prefix, std::string_view record, bool flush) override;
-	void batch_write(const std::span<std::tuple<RecordDetail, std::string_view, std::string>>& records) override;
+	void batch_write(std::span<const std::tuple<RecordDetail, std::string_view, std::string>> records) override;
 
 	static constexpr std::string_view type() { return sink_type; }
 };
