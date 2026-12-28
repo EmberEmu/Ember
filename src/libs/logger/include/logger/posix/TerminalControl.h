@@ -9,7 +9,7 @@
 #pragma once
 
 #include <logger/posix/Keys.h>
-#include <string_view>
+#include <span>
 #include <system_error>
 #include <utility>
 #include <cerrno>
@@ -65,9 +65,7 @@ public:
     TerminalControl(const TerminalControl&) = delete;
     TerminalControl& operator=(const TerminalControl&) = delete;
 
-	void write(std::string_view text);
-	void move_to(int row, int col);
-	void clear_line();
+	void write(std::span<const char> text);
 	void clear_screen();
 	std::pair<unsigned int, unsigned int> get_size();
 	void set_log_region(int rows);

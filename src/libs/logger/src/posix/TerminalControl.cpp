@@ -161,7 +161,7 @@ TerminalControl::~TerminalControl() {
 
 #ifdef _WIN32
 
-void TerminalControl::write(std::string_view text) {
+void TerminalControl::write(std::span<const char> text) {
 	auto data = text.data();
 	auto remaining = text.size();
 
@@ -191,7 +191,7 @@ void TerminalControl::write(std::string_view text) {
 
 #else
 
-void TerminalControl::write(std::string_view text) {
+void TerminalControl::write(std::span<const char> text) {
 	const char* data = text.data();
 	std::size_t left = text.size();
 
@@ -210,15 +210,6 @@ void TerminalControl::write(std::string_view text) {
 }
 
 #endif
-
-void TerminalControl::move_to(int row, int col) {
-	write("\x1b[" + std::to_string(std::max(1, row)) + ";" +
-		  std::to_string(std::max(1, col)) + "H");
-}
-
-void TerminalControl::clear_line() {
-	write("\x1b[2K");
-}
 
 void TerminalControl::clear_screen() {
 	write("\x1b[2J\x1b[H");
@@ -563,15 +554,14 @@ void TerminalControl::restore() {
 		return;
 	}
 
-	constexpr std::string_view cleanup = "\x1b[0m\x1b[r\x1b[?25h";
-	write(cleanup);
-
-	gsl::finally([&]() {
+	const auto set_console_modes = gsl::finally([&]() {
 		SetConsoleMode(input_handle_, original_input_mode_);
 		SetConsoleMode(output_handle_, original_output_mode_);
-
 		active_ = false;
 	});
+
+	constexpr std::string_view cleanup = "\x1b[0m\x1b[r\x1b[?25h";
+	write(cleanup);
 }
 
 #else
