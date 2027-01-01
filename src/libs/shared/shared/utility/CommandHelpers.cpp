@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Ember
+ * Copyright (c) 2026 - 2027 Ember
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -13,19 +13,28 @@
 #include <logger/Logger.h>
 #include <shared/utility/Truncate.h>
 #include <bprinter/table_printer.h>
+#include <ranges>
 #include <span>
 #include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
+#include <cassert>
 
 namespace ember::utility {
+
+std::string reassemble_command(std::span<const std::string> tokens, std::size_t depth) {
+	return tokens
+		| std::views::take(depth)
+		| std::views::join_with(' ')
+		| std::ranges::to<std::string>();
+}
 
 void handle_help_command(const commands::Arguments& arguments, const commands::Command& root, log::Logger& logger) {
 	if(arguments.empty()) {
 		LOG_CONSOLE(
 			logger,
-			R"(Type "help "<command>" (quoted) to display command usage or press tab for autocompletion)"
+			R"(Type help "<command>" (quoted) to display command usage or press tab for autocompletion)"
 		);
 
 		return;
@@ -36,7 +45,8 @@ void handle_help_command(const commands::Arguments& arguments, const commands::C
 	const auto result = root.find(tokens);
 
 	if(result.command) {
-		LOG_CONSOLE(logger, "Usage: {} {}", command, result.command->usage_string());
+		const auto command_no_args = reassemble_command(tokens, result.depth);
+		LOG_CONSOLE(logger, "Usage: {} {}", command_no_args, result.command->usage_string());
 		LOG_CONSOLE(logger, "Description: {}", result.command->description());
 	} else {
 		LOG_CONERR(logger, R"(Command "{}" not found)", command);
