@@ -17,6 +17,7 @@
 #include <span>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 #include <cassert>
@@ -128,24 +129,20 @@ commands::Suggestions handle_theme_set_autocomplete(std::span<const std::string>
 	}
 
 	commands::Suggestions results;
+	const auto prefix = tokens.empty()? std::string_view{} : tokens.front();
 
-	// built-in themes
-	for(const auto& theme : log::posix::builtin_themes()) {
-		if(tokens.empty() || theme.name.starts_with(tokens.front())) {
-			results.records.emplace_back(
-				std::string(theme.name),
-				std::string(theme.desc)
-			);
+	const auto add = [&](std::string_view name, std::string_view desc) {
+		if(name.starts_with(prefix)) {
+			results.records.emplace_back(std::string(name), std::string(desc));
 		}
+	};
+
+	for(const auto& theme : log::posix::builtin_themes()) {
+		add(theme.name, theme.desc);
 	}
 
-	// custom theme files
 	for(const auto& file : theme_file_list_relative(path)) {
-		if(tokens.empty() || file.starts_with(tokens.front())) {
-			results.records.emplace_back(
-				file, "Custom theme file"
-			);
-		}
+		add(file, "Custom theme file");
 	}
 
 	// todo, move out of impl or another approach?
