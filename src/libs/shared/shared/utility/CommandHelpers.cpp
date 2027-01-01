@@ -56,26 +56,40 @@ void handle_help_command(const commands::Arguments& arguments, const commands::C
 void print_themes(std::span<const log::posix::ThemeView> themes,
                   std::span<const std::string> files,
                   log::Logger& logger) {
-	constexpr auto max_name_len = 20u; // todo, size_t literals on bump
+	constexpr auto min_name_len = 20u; // todo, size_t literals on bump
 	constexpr auto max_desc_len = 80u;
+	constexpr auto min_desc_len = 10u;
+
+	auto name_len = min_name_len;
+
+	for(const auto& theme : themes) {
+		name_len = std::max(name_len, theme.name.size());
+	}
+
+	for(const auto& file : files) {
+		name_len = std::max(name_len, file.size());
+	}
+
+	const auto extra = name_len - min_name_len;
+	const auto desc_len = max_desc_len - std::min(extra, max_desc_len - min_desc_len);
 
 	std::stringstream stream;
 	stream << "Available themes:" << '\n';
 
 	bprinter::TablePrinter printer(&stream);
 
-	printer.AddColumn("Name", max_name_len);
-	printer.AddColumn("Description", max_desc_len);
+	printer.AddColumn("Name", name_len);
+	printer.AddColumn("Description", desc_len);
 	printer.PrintHeader();
 
 	for(const auto& theme : themes) {
-		utility::write_pretty_truncate(printer, theme.name, max_name_len);
-		utility::write_pretty_truncate(printer, theme.desc, max_desc_len);
+		utility::write_pretty_truncate(printer, theme.name, name_len);
+		utility::write_pretty_truncate(printer, theme.desc, desc_len);
 	}
 
 	for(const auto& file : files) {
-		utility::write_pretty_truncate(printer, file, max_name_len);
-		utility::write_pretty_truncate(printer, "Custom theme file", max_desc_len);
+		utility::write_pretty_truncate(printer, file, name_len);
+		utility::write_pretty_truncate(printer, "Custom theme file", desc_len);
 	}
 
 	printer.PrintFooter();
