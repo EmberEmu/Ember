@@ -205,7 +205,7 @@ void register_common_commands(std::shared_ptr<commands::Command> root, log::Logg
 
 	root->insert("version")
 		->description("Display version and build information")
-		->handler([&](const auto&) {
+		->handler([&logger](const auto&) {
 			LOG_CONSOLE(
 				logger, "{}, {} ({}, {})", build::version, build::git_hash, build::date, build::time
 			);
@@ -213,7 +213,7 @@ void register_common_commands(std::shared_ptr<commands::Command> root, log::Logg
 
 	root->insert("cls")
 		->description("Clears the console")
-		->handler([&](const auto&) {
+		->handler([&logger](const auto&) {
 			handle_cls_command(logger);
 		});
 }
@@ -225,7 +225,7 @@ void register_theme_commands(std::shared_ptr<commands::Command> root, log::Logge
 	theme_cmd->insert("set")
 		->description("Change the console's current theme")
 		->argument<std::string>("name")
-		->handler([&, theme_path](const auto& arguments) {
+		->handler([&logger, theme_path](const auto& arguments) {
 			handle_theme_set_command(arguments, theme_path, logger);
 		})
 		->autocomplete([theme_path](const auto& tokens) {
@@ -234,7 +234,7 @@ void register_theme_commands(std::shared_ptr<commands::Command> root, log::Logge
 	
 	theme_cmd->insert("list")
 		->description("Display available console themes")
-		->handler([&, theme_path](const auto&) {
+		->handler([&logger, theme_path](const auto&) {
 			handle_theme_list_command(theme_path, logger);
 		});
 }
