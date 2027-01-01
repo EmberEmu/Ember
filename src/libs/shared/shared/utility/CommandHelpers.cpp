@@ -156,14 +156,9 @@ void handle_theme_set_command(const commands::Arguments& arguments,
 
 	const auto name = arguments["name"].as<std::string>();
 
-	log::posix::Theme theme;
-	
-	if(log::posix::has_builtin_theme(name)) {
-		theme = log::posix::builtin_theme(name);
-	} else {
-		const auto absolute = path / name;
-		theme = log::posix::load_theme(absolute);
-	}
+	auto theme = log::posix::has_builtin_theme(name)
+		? log::posix::builtin_theme(name)
+		: log::posix::load_theme(path / name);
 
 	const std::string theme_name(theme.name);
 
@@ -231,7 +226,7 @@ void register_theme_commands(std::shared_ptr<commands::Command> root, log::Logge
 		->autocomplete([theme_path](const auto& tokens) {
 			return handle_theme_set_autocomplete(tokens, theme_path);
 		});
-	
+
 	theme_cmd->insert("list")
 		->description("Display available console themes")
 		->handler([&logger, theme_path](const auto&) {
