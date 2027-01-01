@@ -187,14 +187,20 @@ void handle_cls_command(log::Logger& logger) {
 	sink.clear_console();
 }
 
-// command handler keeps 'root' alive so shared_ptr is not strictly necessary
+// command handler keeps 'root' alive so shared_ptr & weak_ptr is not strictly necessary
 // but it also doesn't hurt since this not performance sensitive
 void register_common_commands(std::shared_ptr<commands::Command> root, log::Logger& logger) {
+	const std::weak_ptr weak_root(root);
+
 	root->insert("help")
 		->description("Display console command usage information")
 		->argument<std::string>("command", commands::optional)
-		->handler([&, root](const auto& arguments) {
-			handle_help_command(arguments, *root, logger);
+		->handler([&logger, weak_root](const auto& arguments) {
+			if(auto locked = weak_root.lock()) {
+				handle_help_command(arguments, *locked, logger);
+			} else {
+				LOG_CONERR(logger, "Unable to display help, commands unavailable");
+			}
 		});
 
 	root->insert("version")
