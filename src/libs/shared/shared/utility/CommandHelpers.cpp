@@ -13,6 +13,7 @@
 #include <logger/Logger.h>
 #include <shared/utility/Truncate.h>
 #include <bprinter/table_printer.h>
+#include <algorithm>
 #include <ranges>
 #include <span>
 #include <sstream>
@@ -57,9 +58,9 @@ void handle_help_command(const commands::Arguments& arguments, const commands::C
 void print_themes(std::span<const log::posix::ThemeView> themes,
                   std::span<const std::string> files,
                   log::Logger& logger) {
-	constexpr auto min_name_len = 20u; // todo, size_t literals on bump
-	constexpr auto max_desc_len = 80u;
-	constexpr auto min_desc_len = 10u;
+	constexpr std::size_t min_name_len = 20u; // todo, size_t literals on bump
+	constexpr std::size_t max_desc_len = 80u;
+	constexpr std::size_t min_desc_len = 10u;
 
 	auto name_len = min_name_len;
 
