@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Ember
+ * Copyright (c) 2026 - 2027 Ember
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -61,7 +61,7 @@ std::vector<std::string> parse_input(const std::string_view input, bool escape) 
 namespace impl {
 
 /*
- * 'hack' to find the longest common substring without bothering to write an entire trie (this is not perf. sensitive)
+ * 'hack' to find the longest common prefix without bothering to write an entire trie (this is not perf. sensitive)
  */
 std::string longest_prefix(std::span<const Suggestions::Record> matches) {
 	if(matches.empty()) {
@@ -108,12 +108,12 @@ Suggestions autocomplete_recurse(const CommandsView& commands, std::span<const s
 		return result;
 	}
 
-	result.substring = longest_prefix(result.records);
+	result.prefix = longest_prefix(result.records);
 
 	if(!commands->contains(tokens.front())) {
-		if(auto it = commands->find(result.substring); it != commands->end() &&
+		if(auto it = commands->find(result.prefix); it != commands->end() &&
 		   (!it->second->view()->empty() || it->second->has_autocomplete())) {
-			result.substring += ' ';
+			result.prefix += ' ';
 		}
 
 		return result;
@@ -126,9 +126,9 @@ Suggestions autocomplete_recurse(const CommandsView& commands, std::span<const s
 	if(!remaining.empty() && !view->empty()) {
 		auto recurse_res = autocomplete_recurse(view, remaining);
 
-		if(!recurse_res.records.empty() || !recurse_res.substring.empty()) {
-			result.substring += ' ';
-			result.substring += recurse_res.substring;
+		if(!recurse_res.records.empty() || !recurse_res.prefix.empty()) {
+			result.prefix += ' ';
+			result.prefix += recurse_res.prefix;
 			result.records = std::move(recurse_res.records);
 
 			return result;
@@ -137,8 +137,8 @@ Suggestions autocomplete_recurse(const CommandsView& commands, std::span<const s
 
 	if(command->has_autocomplete()) {
 		if(auto autocomplete_res = command->autocomplete(remaining)) {
-			result.substring += ' ';
-			result.substring += autocomplete_res->substring;
+			result.prefix += ' ';
+			result.prefix += autocomplete_res->prefix;
 			result.records = std::move(autocomplete_res->records);
 
 			return result;
@@ -151,8 +151,8 @@ Suggestions autocomplete_recurse(const CommandsView& commands, std::span<const s
 
 	if(!view->empty()) {
 		auto recurse_res = autocomplete_recurse(view, remaining);
-		result.substring += ' ';
-		result.substring += recurse_res.substring;
+		result.prefix += ' ';
+		result.prefix += recurse_res.prefix;
 		result.records = std::move(recurse_res.records);
 	}
 

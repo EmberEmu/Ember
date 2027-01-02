@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Ember
+ * Copyright (c) 2026 - 2027 Ember
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -118,7 +118,7 @@ TEST_F(Registry, SearchSubcommands) {
 
 TEST_F(Registry, Autocomplete) {
 	const auto result = registry->autocomplete("r");
-	ASSERT_EQ(result.substring, "root ");
+	ASSERT_EQ(result.prefix, "root ");
 	ASSERT_EQ(result.records.size(), 3);
 	ASSERT_EQ(result.records.front().name, "root");
 	ASSERT_EQ(result.records.front().desc, "root command");
@@ -126,7 +126,7 @@ TEST_F(Registry, Autocomplete) {
 	
 TEST_F(Registry, AutocompleteSubcommands) {
 	const auto result = registry->autocomplete("root r");
-	ASSERT_EQ(result.substring, "root root_nested_");
+	ASSERT_EQ(result.prefix, "root root_nested_");
 	ASSERT_EQ(result.records.size(), 2);
 	ASSERT_EQ(result.records.front().name, "root_nested_1");
 	ASSERT_EQ(result.records.back().name, "root_nested_2");
@@ -134,14 +134,14 @@ TEST_F(Registry, AutocompleteSubcommands) {
 
 TEST_F(Registry, AutocompleteNestedSubcommand) {
 	const auto result = registry->autocomplete("root root_nested_2 r");
-	ASSERT_EQ(result.substring, "root root_nested_2 root_nested_2_1");
+	ASSERT_EQ(result.prefix, "root root_nested_2 root_nested_2_1");
 	ASSERT_EQ(result.records.size(), 1);
 	ASSERT_EQ(result.records.front().name, "root_nested_2_1");
 }
 
 TEST_F(Registry, SearchNoMatch) {
 	const auto result = registry->autocomplete("foo");
-	ASSERT_TRUE(result.substring.empty());
+	ASSERT_TRUE(result.prefix.empty());
 	ASSERT_TRUE(result.records.empty());
 }
 

@@ -553,7 +553,7 @@ void CommandSink::autocomplete() {
 
 	{
 		std::lock_guard guard(console_lock_);
-		command_ = result.substring;
+		command_ = result.prefix;
 		cursor_pos_ = command_.size();
 	}
 

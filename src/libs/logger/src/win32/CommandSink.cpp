@@ -546,7 +546,7 @@ void CommandSink::autocomplete() {
 	}
 	
 	std::lock_guard guard(console_lock_);
-	command_ = result.substring;
+	command_ = result.prefix;
 	print_command_table(result.records);
 	redraw_prompt();
 }

@@ -146,8 +146,6 @@ commands::Suggestions handle_theme_set_autocomplete(std::span<const std::string>
 		add(file, "Custom theme file");
 	}
 
-	// todo, move out of impl or another approach?
-	results.substring = commands::impl::longest_prefix(results.records);
 	return results;
 }
 

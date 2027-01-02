@@ -317,7 +317,9 @@ std::optional<Suggestions> Command::autocomplete(const std::span<const std::stri
 		return std::nullopt;
 	}
 
-	return autocomplete_(tokens);
+	auto suggestions = autocomplete_(tokens);
+	suggestions.prefix = impl::longest_prefix(suggestions.records);
+	return suggestions;
 }
 
 bool Command::has_autocomplete() const {

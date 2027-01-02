@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Ember
+ * Copyright (c) 2026 - 2027 Ember
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -19,7 +19,7 @@ struct Suggestions {
 		std::string desc;
 	};
 
-	std::string substring;
+	std::string prefix;
 	std::vector<Record> records;
 };
 
