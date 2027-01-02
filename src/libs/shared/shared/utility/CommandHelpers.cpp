@@ -159,7 +159,7 @@ void handle_theme_set_command(const commands::Arguments& arguments,
 	if(!sink) {
 		throw std::runtime_error("themes are only supported by the POSIX output sink");
 	}
-	
+
 	auto posix_sink = std::dynamic_pointer_cast<log::posix::CommandSink>(sink);
 
 	if(!posix_sink) {
