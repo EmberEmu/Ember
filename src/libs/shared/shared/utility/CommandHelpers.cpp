@@ -156,13 +156,13 @@ void handle_theme_set_command(const commands::Arguments& arguments,
 	const auto sink = logger.fetch_sink(log::posix::CommandSink::name());
 
 	if(!sink) {
-		throw std::runtime_error("command sink not found");
+		throw std::runtime_error("themes are only supported by the POSIX output sink");
 	}
 	
 	auto posix_sink = std::dynamic_pointer_cast<log::posix::CommandSink>(sink);
 
 	if(!posix_sink) {
-		throw std::runtime_error("incompatible sink type found");
+		throw std::runtime_error("unable to cast output sink to POSIX sink");
 	}
 
 	const auto name = arguments["name"].as<std::string>();
